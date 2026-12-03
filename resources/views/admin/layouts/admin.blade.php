@@ -1923,6 +1923,12 @@
                             <div>Admin Wilayah</div>
                         </a>
                     </li>
+                    <li class="menu-item {{ request()->routeIs('admin.kyc.*') ? 'active' : '' }}">
+                        <a href="{{ route('admin.kyc.index') }}" class="menu-link">
+                            <i class="menu-icon tf-icons bx bx-id-card text-warning"></i>
+                            <div>Verifikasi Identitas (KYC)</div>
+                        </a>
+                    </li>
                     @endif
                     @if(auth()->user()->hasPlatformPermission('platform_monitoring'))
                     <li class="menu-item {{ request()->routeIs('admin.sistem-platform.monitoring') ? 'active' : '' }}">

@@ -74,8 +74,20 @@ class IdentityDocumentStorage
                 if ($submitting && $locked->status !== 'draft') {
                     throw ValidationException::withMessages(['kyc_id' => 'Pengajuan sudah dikirim. Tunggu hasil pemeriksaan admin.']);
                 }
+                $resolvedRegion = null;
+                if ($submitting) {
+                    $resolvedRegion = app(IdentityRegionResolver::class)->resolveForSubmission(
+                        $locked,
+                        $attributes['desa_from_ocr'] ?? $locked->desa_from_ocr,
+                        $attributes['kecamatan_from_ocr'] ?? $locked->kecamatan_from_ocr,
+                    );
+                }
                 $oldPaths = [];
                 $updates = $attributes;
+                if ($resolvedRegion) {
+                    $updates['desa_from_ocr'] = $resolvedRegion->name;
+                    $updates['kecamatan_from_ocr'] = IdentityRegionResolver::BENGKALIS_DISTRICT_NAME;
+                }
                 foreach ($documents as $type => $bytes) {
                     $column = IdentityDocumentContext::pathColumn($locked, $type);
                     $versionColumn = IdentityDocumentContext::versionColumn($locked, $type);
@@ -95,7 +107,13 @@ class IdentityDocumentStorage
                 }
                 $locked->forceFill($updates)->save();
                 if ($submitting) {
-                    $owner->update(['verification_status' => 'pending']);
+                    $ownerUpdate = ['verification_status' => 'pending'];
+                    if ($resolvedRegion && (int) $owner->region_id !== (int) $resolvedRegion->id) {
+                        $ownerUpdate['region_id'] = $resolvedRegion->id;
+                        $ownerUpdate['rt'] = null;
+                        $ownerUpdate['rw'] = null;
+                    }
+                    $owner->forceFill($ownerUpdate)->save();
                     AdminNotification::create([
                         'type' => 'kyc', 'reference_id' => $locked->id, 'region_id' => $owner->region_id,
                         'title' => 'Pengajuan Verifikasi Identitas (KYC)',

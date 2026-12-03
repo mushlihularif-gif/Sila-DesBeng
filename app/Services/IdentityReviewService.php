@@ -13,9 +13,9 @@ use Illuminate\Validation\ValidationException;
 
 class IdentityReviewService
 {
-    public function reviewKyc(int $id, User $reviewer, bool $approved, ?string $notes): bool
+    public function reviewKyc(int $id, User $reviewer, bool $approved, ?string $notes, ?int $targetRegionId = null): bool
     {
-        $record = DB::transaction(function () use ($id, $reviewer, $approved, $notes) {
+        $record = DB::transaction(function () use ($id, $reviewer, $approved, $notes, $targetRegionId) {
             $kyc = KycVerification::lockForUpdate()->findOrFail($id);
             $owner = User::lockForUpdate()->findOrFail($kyc->user_id);
             $this->authorize($reviewer, $owner);
@@ -34,7 +34,23 @@ class IdentityReviewService
                 $owner->nik = $nik;
                 $owner->name = $kyc->name_from_ocr ?: $owner->name;
                 $owner->gender = $kyc->gender_from_ocr ?? $owner->gender;
-                // Domisili dan struktur RT/RW mengikuti akun. OCR bukan persetujuan pindah domisili.
+
+                // Super Admin dapat memindahkan wilayah warga ke desa resmi Kecamatan Bengkalis sesuai e-KTP.
+                if ($targetRegionId !== null && $reviewer->role === 'super_admin') {
+                    $targetRegion = app(IdentityRegionResolver::class)->findBengkalisVillageById($targetRegionId);
+                    if (! $targetRegion) {
+                        throw ValidationException::withMessages([
+                            'target_region_id' => 'Wilayah tujuan harus berupa desa/kelurahan resmi di Kecamatan Bengkalis.',
+                        ]);
+                    }
+                    if ((int) $owner->region_id !== (int) $targetRegion->id) {
+                        $owner->region_id = $targetRegion->id;
+                        $owner->rt = null;
+                        $owner->rw = null;
+                    }
+                    $kyc->desa_from_ocr = $targetRegion->name;
+                    $kyc->kecamatan_from_ocr = IdentityRegionResolver::BENGKALIS_DISTRICT_NAME;
+                }
             }
             $owner->verification_status = $approved ? 'verified' : 'rejected';
             $owner->verified_at = $approved ? now() : null;
@@ -85,11 +101,63 @@ class IdentityReviewService
         return $this->cleanup($owner);
     }
 
+    /**
+     * Memindahkan wilayah akun warga (status pending) ke desa resmi Kecamatan Bengkalis
+     * sesuai e-KTP. Khusus Super Admin agar bila ada salah pilih desa atau penyalahgunaan
+     * pilihan wilayah awal, Super Admin dapat langsung meluruskannya.
+     */
+    public function reassignPendingRegion(int $id, User $reviewer, int $targetRegionId): Region
+    {
+        abort_unless($reviewer->role === 'super_admin' && $reviewer->status !== 'non_aktif', 403,
+            'Pemindahan wilayah pengajuan KYC hanya untuk Super Admin.');
+
+        $targetRegion = app(IdentityRegionResolver::class)->findBengkalisVillageById($targetRegionId);
+        if (! $targetRegion) {
+            throw ValidationException::withMessages([
+                'target_region_id' => 'Wilayah tujuan harus berupa salah satu dari 31 desa/kelurahan Kecamatan Bengkalis.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($id, $reviewer, $targetRegion) {
+            $kyc = KycVerification::lockForUpdate()->findOrFail($id);
+            $owner = User::lockForUpdate()->findOrFail($kyc->user_id);
+            $this->authorize($reviewer, $owner);
+
+            abort_unless($kyc->status === 'pending' && $owner->verification_status !== 'verified', 409,
+                'Wilayah hanya dapat diubah pada pengajuan verifikasi yang masih menunggu persetujuan.');
+
+            if ((int) $owner->region_id !== (int) $targetRegion->id) {
+                $owner->forceFill([
+                    'region_id' => $targetRegion->id,
+                    'rt' => null,
+                    'rw' => null,
+                ])->save();
+            }
+
+            $kyc->forceFill([
+                'desa_from_ocr' => $targetRegion->name,
+                'kecamatan_from_ocr' => IdentityRegionResolver::BENGKALIS_DISTRICT_NAME,
+            ])->save();
+
+            \App\Models\AdminNotification::where('type', 'kyc')
+                ->where('reference_id', $kyc->id)
+                ->update(['region_id' => $targetRegion->id]);
+
+            return $targetRegion;
+        });
+    }
+
     private function authorize(User $reviewer, User $owner, bool $legacy = false): void
     {
-        abort_unless(in_array($reviewer->role, $legacy ? ['admin_desa', 'super_admin'] : ['admin_desa'], true), 403);
+        abort_unless(in_array($reviewer->role, ['admin_desa', 'super_admin'], true), 403);
         abort_if($reviewer->status === 'non_aktif', 403);
-        if ($legacy && $reviewer->role === 'super_admin') {
+        if ($reviewer->role === 'super_admin') {
+            $resolver = app(IdentityRegionResolver::class);
+            if (! $legacy && $resolver->isScopeActive()) {
+                $allowedRegions = $resolver->bengkalisScopeRegionIds();
+                abort_unless($owner->region_id && in_array((int) $owner->region_id, $allowedRegions, true), 403);
+            }
+
             return;
         }
         abort_unless($reviewer->region_id && in_array($reviewer->region?->type, ['desa', 'kelurahan'], true) && in_array($owner->region_id,

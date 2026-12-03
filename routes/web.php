@@ -557,6 +557,7 @@ Route::prefix('admin')->middleware('role:admin')->group(function () {
         Route::get('/{id}', [\App\Http\Controllers\Admin\KycReviewController::class, 'show'])->name('admin.kyc.show');
         Route::post('/{id}/approve', [\App\Http\Controllers\Admin\KycReviewController::class, 'approve'])->name('admin.kyc.approve');
         Route::post('/{id}/reject', [\App\Http\Controllers\Admin\KycReviewController::class, 'reject'])->name('admin.kyc.reject');
+        Route::post('/{id}/pindah-wilayah', [\App\Http\Controllers\Admin\KycReviewController::class, 'updateRegion'])->name('admin.kyc.update-region');
     });
 
     // Route untuk Notifikasi

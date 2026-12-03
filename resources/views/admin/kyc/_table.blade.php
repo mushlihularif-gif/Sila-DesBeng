@@ -53,6 +53,11 @@
                             <div class="d-flex flex-column">
                                 <span class="fw-bold text-dark">{{ $kyc->user->name }}</span>
                                 <small class="text-muted">{{ $kyc->user->email ?? $kyc->user->phone }}</small>
+                                @if($kyc->user?->region?->name)
+                                    <span class="badge bg-label-info rounded-pill mt-1 align-self-start" style="font-size: 0.7rem;">
+                                        <i class="bx bx-map-pin me-1"></i>{{ $kyc->user->region->name }}
+                                    </span>
+                                @endif
                             </div>
                         </div>
                     </td>
@@ -112,6 +117,11 @@
                         <div class="min-w-0" style="flex: 1 1 0%; min-width: 0; overflow: hidden;">
                             <div class="fw-bold text-dark text-truncate" style="font-size: 0.95rem;">{{ $kyc->user->name }}</div>
                             <small class="text-muted text-truncate d-block" style="font-size: 0.8rem;">{{ $kyc->user->email ?? $kyc->user->phone }}</small>
+                            @if($kyc->user?->region?->name)
+                                <span class="badge bg-label-info rounded-pill mt-1" style="font-size: 0.68rem;">
+                                    <i class="bx bx-map-pin me-1"></i>{{ $kyc->user->region->name }}
+                                </span>
+                            @endif
                         </div>
                     </div>
                     <div class="flex-shrink-0 ms-2">

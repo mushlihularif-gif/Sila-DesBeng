@@ -138,13 +138,23 @@
                     <!-- Desa dan Kecamatan -->
                     <div class="flex space-x-4 mt-4">
                         <div class="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-r-lg flex-1">
-                            <label class="text-sm font-medium text-blue-800" for="edit-desa">Kelurahan/Desa</label>
-                            <input type="text" id="edit-desa" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-sm shadow-sm placeholder-gray-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" placeholder="Nama Desa" />
+                            <label class="text-sm font-medium text-blue-800" for="edit-desa">Kelurahan/Desa (Kecamatan Bengkalis)</label>
+                            <input type="text" id="edit-desa" list="bengkalis-villages-list" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-sm shadow-sm placeholder-gray-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" placeholder="Pilih Desa/Kelurahan di Kecamatan Bengkalis" />
+                            <datalist id="bengkalis-villages-list">
+                                @foreach(($bengkalisVillages ?? []) as $village)
+                                    <option value="{{ $village->name }}"></option>
+                                @endforeach
+                            </datalist>
                         </div>
                         <div class="bg-blue-50 border-l-4 border-blue-500 p-4 rounded-r-lg flex-1">
                             <label class="text-sm font-medium text-blue-800" for="edit-kecamatan">Kecamatan</label>
-                            <input type="text" id="edit-kecamatan" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-sm shadow-sm placeholder-gray-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" placeholder="Nama Kecamatan" />
+                            <input type="text" id="edit-kecamatan" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md text-sm shadow-sm placeholder-gray-400 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500" placeholder="Kecamatan Bengkalis" />
                         </div>
+                    </div>
+
+                    <div id="region-redirect-notice" class="hidden mt-4 p-4 rounded-r-lg bg-amber-50 border-l-4 border-amber-500 text-amber-900 text-xs leading-relaxed">
+                        <strong class="block font-bold mb-1">Penyesuaian Wilayah Otomatis Sesuai e-KTP</strong>
+                        <span id="region-redirect-text"></span>
                     </div>
 
 
@@ -393,8 +403,35 @@ document.addEventListener('click', async function(e) {
                     return str.toLowerCase().split(' ').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
                 };
                 
-                document.getElementById('edit-desa').value = data.ocr_data.desa ? toTitleCase(data.ocr_data.desa) : '';
-                document.getElementById('edit-kecamatan').value = data.ocr_data.kecamatan ? toTitleCase(data.ocr_data.kecamatan) : '';
+                const desaInput = document.getElementById('edit-desa');
+                const kecInput = document.getElementById('edit-kecamatan');
+                const redirectNotice = document.getElementById('region-redirect-notice');
+                const redirectText = document.getElementById('region-redirect-text');
+
+                if (data.resolved_region && data.resolved_region.name) {
+                    desaInput.value = data.resolved_region.name;
+                    kecInput.value = 'Kecamatan Bengkalis';
+                    desaInput.readOnly = true;
+                    kecInput.readOnly = true;
+                    desaInput.classList.add('bg-gray-100', 'cursor-not-allowed');
+                    kecInput.classList.add('bg-gray-100', 'cursor-not-allowed');
+                    if (redirectNotice && redirectText) {
+                        if (data.resolved_region.changed) {
+                            redirectText.textContent = `Desa pada e-KTP Anda (${data.resolved_region.name}) berbeda dengan desa pilihan saat mendaftar. Pengajuan otomatis diarahkan ke Admin ${data.resolved_region.name} dan wilayah akun akan disesuaikan ke ${data.resolved_region.name}.`;
+                            redirectNotice.classList.remove('hidden');
+                        } else {
+                            redirectNotice.classList.add('hidden');
+                        }
+                    }
+                } else {
+                    desaInput.value = data.ocr_data.desa ? toTitleCase(data.ocr_data.desa) : '';
+                    kecInput.value = data.ocr_data.kecamatan ? toTitleCase(data.ocr_data.kecamatan) : '';
+                    desaInput.readOnly = false;
+                    kecInput.readOnly = false;
+                    desaInput.classList.remove('bg-gray-100', 'cursor-not-allowed');
+                    kecInput.classList.remove('bg-gray-100', 'cursor-not-allowed');
+                    if (redirectNotice) redirectNotice.classList.add('hidden');
+                }
 
                 if(!data.ocr_data.nik) {
                     showToast('Teks Tidak Terbaca. Silakan isi data secara manual di form.', 'warning');

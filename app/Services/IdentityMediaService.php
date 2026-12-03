@@ -17,11 +17,15 @@ class IdentityMediaService
         if ((int) $viewer->id === (int) $owner->id) {
             return;
         }
-        $roles = $legacy
-            ? ['super_admin', 'admin_desa']
-            : ['admin_desa'];
+        $roles = ['super_admin', 'admin_desa'];
         abort_unless(in_array($viewer->role, $roles, true), 403);
-        if ($legacy && ($viewer->role === 'super_admin')) {
+        if ($viewer->role === 'super_admin') {
+            $resolver = app(IdentityRegionResolver::class);
+            if (! $legacy && $resolver->isScopeActive()) {
+                $allowedRegions = $resolver->bengkalisScopeRegionIds();
+                abort_unless($owner->region_id && in_array((int) $owner->region_id, $allowedRegions, true), 403);
+            }
+
             return;
         }
         abort_unless($viewer->region_id && $owner->region_id

@@ -46,22 +46,53 @@ class KycController extends Controller
             ], 400);
         }
 
+        // Prioritaskan hasil OCR murni untuk desa & kecamatan agar tidak bisa dimanipulasi klien.
+        $rawDesa = $ocrData['desa'] ?? $request->desa ?? null;
+        $rawKecamatan = $ocrData['kecamatan'] ?? $request->kecamatan ?? null;
+
+        $regionCheck = app(\App\Services\IdentityRegionResolver::class)->validateOcrRegion(
+            $rawDesa,
+            $rawKecamatan
+        );
+        if (! $regionCheck['allowed']) {
+            return response()->json([
+                'success' => false,
+                'message' => $regionCheck['reason'],
+            ], 422);
+        }
+
+        $matchedRegion = $regionCheck['region'];
+        $resolvedDesa = $matchedRegion?->name ?? $rawDesa;
+        $resolvedKecamatan = $matchedRegion
+            ? \App\Services\IdentityRegionResolver::BENGKALIS_DISTRICT_NAME
+            : $rawKecamatan;
+
         $kyc = app(\App\Services\IdentityDocumentStorage::class)->createDraft($user, [
             'nik_from_ocr' => $request->nik ?? $ocrData['nik'] ?? null,
             'name_from_ocr' => $request->name ?? $ocrData['name'] ?? null,
             'address_from_ocr' => $request->address ?? $ocrData['address'] ?? null,
             'rt_from_ocr' => $request->rt ?? $ocrData['rt'] ?? null,
             'rw_from_ocr' => $request->rw ?? $ocrData['rw'] ?? null,
-            'kecamatan_from_ocr' => $request->kecamatan ?? $ocrData['kecamatan'] ?? null,
-            'desa_from_ocr' => $request->desa ?? $ocrData['desa'] ?? null,
+            'kecamatan_from_ocr' => $resolvedKecamatan,
+            'desa_from_ocr' => $resolvedDesa,
             'gender_from_ocr' => $ocrData['gender'] ?? null,
         ], $fileContent);
+
+        if ($matchedRegion) {
+            $ocrData['desa'] = $matchedRegion->name;
+            $ocrData['kecamatan'] = \App\Services\IdentityRegionResolver::BENGKALIS_DISTRICT_NAME;
+        }
 
         return response()->json([
             'success' => true,
             'data' => [
                 'kyc_id' => $kyc->id,
-                'ocr_data' => $ocrData
+                'ocr_data' => $ocrData,
+                'resolved_region' => $matchedRegion ? [
+                    'id' => $matchedRegion->id,
+                    'name' => $matchedRegion->name,
+                    'changed' => (int) $user->region_id !== (int) $matchedRegion->id,
+                ] : null,
             ]
         ]);
     }
@@ -116,9 +147,14 @@ class KycController extends Controller
 
         app(\App\Services\IdentityDocumentStorage::class)->save($kyc, $documents, $updateData);
 
+        $userRegionName = $request->user()->fresh()?->region?->name;
+
         return response()->json([
             'success' => true,
-            'message' => 'Data verifikasi berhasil dikirim.'
+            'message' => $userRegionName
+                ? "Data verifikasi berhasil dikirim ke Admin {$userRegionName}."
+                : 'Data verifikasi berhasil dikirim.',
+            'resolved_region_name' => $userRegionName,
         ]);
     }
 }

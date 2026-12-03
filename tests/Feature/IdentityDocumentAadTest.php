@@ -125,10 +125,17 @@ class IdentityDocumentAadTest extends TestCase
         $response = $view();
         $this->assertSame(200, $response->getStatusCode());
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
-        foreach (['staff', 'admin_rt', 'admin_rw', 'super_admin'] as $role) {
+        foreach (['staff', 'admin_rt', 'admin_rw'] as $role) {
             $admin->role = $role;
             $this->deny($view, 403);
         }
+        $admin->role = 'super_admin';
+        $admin->region_id = null;
+        $superResp = $view();
+        $this->assertSame(200, $superResp->getStatusCode());
+        $this->assertStringContainsString('no-store', $superResp->headers->get('Cache-Control'));
+        $admin->status = 'non_aktif';
+        $this->deny($view, 403);
     }
 
     public function test_old_ktp_remains_readable_when_new_face_is_uploaded(): void

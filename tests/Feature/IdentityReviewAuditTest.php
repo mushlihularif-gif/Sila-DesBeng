@@ -104,10 +104,14 @@ class IdentityReviewAuditTest extends TestCase
     {
         $kyc = $this->submission();
         $admin = Auth::user();
-        foreach (['user', 'staff', 'admin_rt', 'admin_rw', 'super_admin'] as $role) {
+        foreach (['user', 'staff', 'admin_rt', 'admin_rw'] as $role) {
             $admin->role = $role;
             $this->deny(fn () => $this->decide($kyc), 403);
         }
+        $admin->role = 'super_admin';
+        $admin->status = 'non_aktif';
+        $this->deny(fn () => $this->decide($kyc), 403);
+        $admin->status = 'aktif';
         $admin->role = 'admin_desa';
         DB::table('users')->where('id', 1)->update(['region_id' => 8]);
         $this->deny(fn () => $this->decide($kyc), 403);

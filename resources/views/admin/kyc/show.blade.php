@@ -493,6 +493,38 @@
                                 </div>
                             </div>
                         </div>
+
+                        @if(($isSuperAdmin ?? false) && $kyc->status === 'pending' && ($bengkalisVillages ?? collect())->isNotEmpty())
+                            @php
+                                $defaultTargetId = $suggestedRegion?->id ?? $kyc->user?->region_id;
+                            @endphp
+                            <div class="mt-3 p-3 rounded-3 bg-label-warning border border-warning-subtle">
+                                <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mb-2">
+                                    <span class="fw-bold text-dark small">
+                                        <i class="bx bx-transfer-alt text-warning me-1"></i> Koreksi Wilayah Desa Sesuai e-KTP (Khusus Super Admin)
+                                    </span>
+                                    @if($suggestedRegion && (int) $suggestedRegion->id !== (int) $kyc->user?->region_id)
+                                        <span class="badge bg-warning text-dark">Saran e-KTP: {{ $suggestedRegion->name }}</span>
+                                    @endif
+                                </div>
+                                <p class="text-muted small mb-2">
+                                    Jika warga salah memilih desa saat mendaftar, pilih desa resmi Kecamatan Bengkalis yang tertera di foto e-KTP untuk memindahkan wilayah akun dan mengalihkannya ke Admin Desa yang tepat.
+                                </p>
+                                <form action="{{ route('admin.kyc.update-region', $kyc->id) }}" method="POST" class="d-flex flex-column flex-sm-row gap-2">
+                                    @csrf
+                                    <select name="target_region_id" class="form-select form-select-sm flex-grow-1" required>
+                                        @foreach($bengkalisVillages as $village)
+                                            <option value="{{ $village->id }}" @selected((int) $defaultTargetId === (int) $village->id)>
+                                                {{ $village->name }}
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                    <button type="submit" class="btn btn-sm btn-warning fw-semibold text-nowrap">
+                                        <i class="bx bx-map-pin me-1"></i> Pindahkan Wilayah
+                                    </button>
+                                </form>
+                            </div>
+                        @endif
                     </div>
 
                     <!-- Tindakan Persetujuan / Riwayat Keputusan -->

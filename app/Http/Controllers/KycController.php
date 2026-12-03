@@ -46,7 +46,9 @@ class KycController extends Controller
                 ->first()
             : null;
 
-        return view('kyc.index', compact('penolakan'));
+        $bengkalisVillages = app(\App\Services\IdentityRegionResolver::class)->bengkalisVillages();
+
+        return view('kyc.index', compact('penolakan', 'bengkalisVillages'));
     }
 
     public function process(Request $request)
@@ -78,21 +80,49 @@ class KycController extends Controller
             ], 400);
         }
 
+        // Validasi cakupan wilayah Kecamatan Bengkalis (31 desa/kelurahan) sejak tahap OCR.
+        $regionCheck = app(\App\Services\IdentityRegionResolver::class)->validateOcrRegion(
+            $ocrData['desa'] ?? null,
+            $ocrData['kecamatan'] ?? null
+        );
+        if (! $regionCheck['allowed']) {
+            return response()->json([
+                'success' => false,
+                'message' => $regionCheck['reason'],
+            ], 422);
+        }
+
+        $matchedRegion = $regionCheck['region'];
+        $resolvedDesa = $matchedRegion?->name ?? ($ocrData['desa'] ?? null);
+        $resolvedKecamatan = $matchedRegion
+            ? \App\Services\IdentityRegionResolver::BENGKALIS_DISTRICT_NAME
+            : ($ocrData['kecamatan'] ?? null);
+
         $kyc = app(\App\Services\IdentityDocumentStorage::class)->createDraft($user, [
             'nik_from_ocr' => $ocrData['nik'] ?? null,
             'name_from_ocr' => $ocrData['name'] ?? null,
             'address_from_ocr' => $ocrData['address'] ?? null,
             'rt_from_ocr' => $ocrData['rt'] ?? null,
             'rw_from_ocr' => $ocrData['rw'] ?? null,
-            'kecamatan_from_ocr' => $ocrData['kecamatan'] ?? null,
-            'desa_from_ocr' => $ocrData['desa'] ?? null,
+            'kecamatan_from_ocr' => $resolvedKecamatan,
+            'desa_from_ocr' => $resolvedDesa,
             'gender_from_ocr' => $ocrData['gender'] ?? null,
         ], $ktpJpeg);
+
+        if ($matchedRegion) {
+            $ocrData['desa'] = $matchedRegion->name;
+            $ocrData['kecamatan'] = \App\Services\IdentityRegionResolver::BENGKALIS_DISTRICT_NAME;
+        }
 
         return response()->json([
             'success' => true,
             'kyc_id' => $kyc->id,
-            'ocr_data' => $ocrData
+            'ocr_data' => $ocrData,
+            'resolved_region' => $matchedRegion ? [
+                'id' => $matchedRegion->id,
+                'name' => $matchedRegion->name,
+                'changed' => (int) $user->region_id !== (int) $matchedRegion->id,
+            ] : null,
         ]);
     }
 
@@ -166,9 +196,14 @@ class KycController extends Controller
             }
             app(\App\Services\IdentityDocumentStorage::class)->save($kyc, $documents, $updateData);
 
+            $userRegionName = Auth::user()->fresh()?->region?->name;
+
             return response()->json([
                 'success' => true,
-                'message' => 'Data verifikasi berhasil dikirim dan menunggu persetujuan Admin.'
+                'message' => $userRegionName
+                    ? "Data verifikasi berhasil dikirim ke Admin {$userRegionName} dan menunggu persetujuan."
+                    : 'Data verifikasi berhasil dikirim dan menunggu persetujuan Admin.',
+                'resolved_region_name' => $userRegionName,
             ]);
         } catch (\Illuminate\Validation\ValidationException|\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
             throw $e;

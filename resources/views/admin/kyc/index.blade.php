@@ -198,8 +198,23 @@
 
     <!-- TABS CONTENT -->
     <div class="card border-0 shadow-sm" style="border-radius: 16px;">
-        <div class="card-header bg-white p-3 pb-0 p-md-4 pb-md-0 border-bottom-0">
-            <h5 class="mb-3 mb-md-4 fw-bold text-primary"><i class="bx bx-id-card fs-4 me-2 align-middle"></i> Daftar Pengajuan Verifikasi</h5>
+        <div class="card-header bg-white p-3 pb-0 p-md-4 pb-md-0 border-bottom-0 d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+            <h5 class="mb-0 fw-bold text-primary"><i class="bx bx-id-card fs-4 me-2 align-middle"></i> Daftar Pengajuan Verifikasi</h5>
+            @if(($isSuperAdmin ?? false) && ($bengkalisVillages ?? collect())->isNotEmpty())
+                <form method="GET" action="{{ route('admin.kyc.index') }}" class="d-flex align-items-center gap-2">
+                    <select name="region_id" class="form-select form-select-sm" style="min-width: 240px;" onchange="this.form.submit()">
+                        <option value="">Semua Desa/Kelurahan Kecamatan Bengkalis</option>
+                        @foreach($bengkalisVillages as $village)
+                            <option value="{{ $village->id }}" @selected((int) ($selectedRegionId ?? 0) === (int) $village->id)>
+                                {{ $village->name }}
+                            </option>
+                        @endforeach
+                    </select>
+                    @if(!empty($selectedRegionId))
+                        <a href="{{ route('admin.kyc.index') }}" class="btn btn-sm btn-outline-secondary">Reset</a>
+                    @endif
+                </form>
+            @endif
         </div>
         <div class="card-body bg-light bg-opacity-25 p-3 p-md-4">
             <div class="tab-content p-0 m-0 border-0 shadow-none bg-transparent">
