@@ -138,10 +138,20 @@ class GasAuditTest extends TestCase
     }
     public function test_crisis_requires_verified_identity_and_approved_kk_only_for_three_kg(): void
     {
-        DB::table('regions')->where('id',1)->update(['is_gas_crisis'=>true]); $this->blocked(fn()=>$this->order(),422);
-        $this->family(); DB::table('users')->where('id',1)->update(['verification_status'=>'pending']);
+        // Pengguna terverifikasi KTP tanpa KK ditolak 422 pada LPG 3 Kg saat mode krisis,
+        // namun tetap dapat memesan LPG 12 Kg non-subsidi.
+        DB::table('regions')->where('id',1)->update(['is_gas_crisis'=>true]);
         $this->blocked(fn()=>$this->order(),422);
-        Gas::find(1)->update(['jenis_gas'=>'LPG 12 Kg']); $this->assertSame('pending',$this->order()->status);
+        Gas::find(1)->update(['jenis_gas'=>'LPG 12 Kg']);
+        $this->assertSame('pending',$this->order()->status);
+
+        // Pengguna yang belum terverifikasi KTP (pending/unverified) ditolak 403 untuk semua gas.
+        Gas::find(1)->update(['jenis_gas'=>'LPG 3 Kg']);
+        $this->family();
+        DB::table('users')->where('id',1)->update(['verification_status'=>'pending']);
+        $this->blocked(fn()=>$this->order(),403);
+        Gas::find(1)->update(['jenis_gas'=>'LPG 12 Kg']);
+        $this->blocked(fn()=>$this->order(),403);
     }
     public function test_order_failure_rolls_back_money_receipt_and_uploaded_file(): void
     {

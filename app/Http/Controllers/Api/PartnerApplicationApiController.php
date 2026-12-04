@@ -99,6 +99,7 @@ class PartnerApplicationApiController extends Controller
     {
         $actor = $request->user();
         abort_unless($actor && $actor->status === 'aktif', 403);
+        abort_unless($actor->verification_status === 'verified', 403, 'Verifikasi identitas terlebih dahulu sebelum mengajukan kepengurusan wilayah.');
         $request->merge(['applicant_name' => $actor->name, 'contact_email' => $actor->email]);
         if (PartnerApplication::where('user_id', $actor->id)->where('status', 'pending')->exists()) {
             return response()->json(['message' => 'Pengajuan sebelumnya masih ditinjau.'], 422);

@@ -71,7 +71,7 @@ class BookingAuditRegressionTest extends TestCase
             'start_date' => now()->addDay()->toDateString(), 'end_date' => now()->addDays(2)->toDateString(),
             'recipient_name' => 'Warga Uji', 'payment_method' => 'tunai',
         ]);
-        $user = new User(); $user->id = 41; $user->region_id = 9;
+        $user = new User(); $user->id = 41; $user->region_id = 9; $user->verification_status = 'verified';
         $request->setUserResolver(fn () => $user);
         return $request;
     }
@@ -188,7 +188,7 @@ class BookingAuditRegressionTest extends TestCase
             'payment_method' => 'tunai', 'rental_purpose' => 'Kegiatan warga',
         ]);
         $request->headers->set('Accept', 'application/json');
-        $user = new User(); $user->id = 41; $user->region_id = 9; $user->name = 'Warga Uji';
+        $user = new User(); $user->id = 41; $user->region_id = 9; $user->name = 'Warga Uji'; $user->verification_status = 'verified';
         \Illuminate\Support\Facades\Auth::setUser($user);
         $response = app(\App\Http\Controllers\User\MobilBookingController::class)->store($request);
         $this->assertSame(200, $response->getStatusCode());

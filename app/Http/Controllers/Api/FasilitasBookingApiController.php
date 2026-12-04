@@ -116,6 +116,8 @@ class FasilitasBookingApiController extends Controller
      */
     public function store(Request $request)
     {
+        abort_unless($request->user()?->verification_status === 'verified', 403, 'Verifikasi identitas terlebih dahulu sebelum meminjam fasilitas umum.');
+
         $request->validate([
             'fasilitas_id' => 'required|exists:fasilitas_umums,id',
             'start_date' => 'required|date|after_or_equal:today',

@@ -23,6 +23,7 @@ class DomicileTransferApiController extends Controller
     public function store(Request $request)
     {
         $user = $request->user();
+        abort_unless($user && $user->verification_status === 'verified', 403, 'Hanya warga terverifikasi yang bisa mengajukan pindah desa.');
         $user->load('region');
 
         $request->validate([

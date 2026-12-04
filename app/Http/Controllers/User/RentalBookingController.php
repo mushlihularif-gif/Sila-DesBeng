@@ -24,7 +24,7 @@ class RentalBookingController extends Controller
 
         // Validasi KYC: Pengguna harus sudah terverifikasi
         if (Auth::user()->verification_status !== 'verified') {
-            return redirect()->back()->with('show_kyc_modal', true);
+            return redirect()->route('rental.equipment.show', $itemId)->with('show_kyc_modal', true);
         }
 
         // Rekening yang ditampilkan harus milik wilayah barangnya, bukan rekening

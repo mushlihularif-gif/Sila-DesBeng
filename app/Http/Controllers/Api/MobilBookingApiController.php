@@ -118,6 +118,8 @@ class MobilBookingApiController extends Controller
      */
     public function store(Request $request)
     {
+        abort_unless($request->user()?->verification_status === 'verified', 403, 'Verifikasi identitas terlebih dahulu sebelum menyewa kendaraan.');
+
         $request->validate([
             'mobil_id' => 'required|exists:mobils,id',
             'start_date' => 'required|date|after_or_equal:today',

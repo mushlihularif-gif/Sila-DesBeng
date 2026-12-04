@@ -132,6 +132,24 @@
 
         {{-- KYC Required Modal --}}
     @if(session('show_kyc_modal') || session('error_kyc_wilayah'))
+    @php
+        $kycModalStatus = auth()->user()?->verification_status;
+        $kycModalTitle = match ($kycModalStatus) {
+            'pending' => 'Verifikasi Identitas Sedang Ditinjau',
+            'rejected' => 'Verifikasi Identitas Perlu Diperbaiki',
+            default => 'Verifikasi Identitas Diperlukan',
+        };
+        $kycModalMessage = session('error_kyc_wilayah') ?? match ($kycModalStatus) {
+            'pending' => 'Pengajuan e-KTP dan foto wajah Anda sedang dalam proses pemeriksaan oleh Admin Desa. Akses pemesanan layanan otomatis terbuka setelah disetujui.',
+            'rejected' => 'Pengajuan verifikasi identitas Anda sebelumnya ditolak. Silakan perbaiki dan unggah ulang foto e-KTP serta wajah Anda untuk membuka akses pemesanan layanan.',
+            default => 'Anda harus menyelesaikan verifikasi e-KTP terlebih dahulu sebelum dapat memesan layanan ini. Hal ini bertujuan untuk mencegah penyalahgunaan dan memastikan keamanan bersama.',
+        };
+        $kycModalCta = match ($kycModalStatus) {
+            'pending' => 'Lihat Status Verifikasi',
+            'rejected' => 'Ajukan Ulang Verifikasi KTP',
+            default => 'Mulai Verifikasi KTP Sekarang',
+        };
+    @endphp
     <div id="kyc-prompt-modal" class="fixed inset-0 flex items-center justify-center p-4" style="z-index: 999999;">
         <div class="absolute inset-0" style="background-color: rgba(17, 24, 39, 0.7); backdrop-filter: blur(4px);" onclick="document.getElementById('kyc-prompt-modal').remove()"></div>
         
@@ -141,17 +159,17 @@
                     <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
                 <div class="p-8 text-center">
-                    <div class="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <svg class="w-8 h-8 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <div class="w-16 h-16 {{ $kycModalStatus === 'pending' ? 'bg-amber-100' : 'bg-blue-100' }} rounded-full flex items-center justify-center mx-auto mb-4">
+                        <svg class="w-8 h-8 {{ $kycModalStatus === 'pending' ? 'text-amber-600' : 'text-blue-600' }}" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2" />
                         </svg>
                     </div>
-                    <h2 class="text-2xl font-bold text-gray-800 mb-2">Verifikasi Identitas Diperlukan</h2>
+                    <h2 class="text-2xl font-bold text-gray-800 mb-2">{{ $kycModalTitle }}</h2>
                     <p class="text-gray-600 mb-6 leading-relaxed">
-                        {{ session('error_kyc_wilayah') ?? 'Anda harus menyelesaikan verifikasi KTP terlebih dahulu sebelum dapat menggunakan layanan ini. Hal ini bertujuan untuk mencegah penyalahgunaan dan memastikan keamanan bersama.' }}
+                        {{ $kycModalMessage }}
                     </p>
                     <a href="{{ route('kyc.index') }}" class="inline-flex justify-center w-full px-6 py-3 border border-transparent text-base font-medium rounded-full text-white bg-blue-600 hover:bg-blue-700 shadow-lg hover:shadow-xl transition-all">
-                        Mulai Verifikasi KTP Sekarang
+                        {{ $kycModalCta }}
                     </a>
                 </div>
             </div>

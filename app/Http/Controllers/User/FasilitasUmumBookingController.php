@@ -15,7 +15,7 @@ class FasilitasUmumBookingController extends Controller
     {
         // Validasi KYC: Pengguna harus sudah terverifikasi
         if (Auth::user()->verification_status !== 'verified') {
-            return redirect()->back()->with('show_kyc_modal', true);
+            return redirect()->route('user.fasilitas-umum.show', $itemId)->with('show_kyc_modal', true);
         }
 
         $item = FasilitasUmum::inCatalog()->with('pengurus')->findOrFail($itemId);
@@ -56,6 +56,8 @@ class FasilitasUmumBookingController extends Controller
 
     public function store(Request $request)
     {
+        abort_unless(Auth::user()?->verification_status === 'verified', 403, 'Verifikasi identitas terlebih dahulu sebelum meminjam fasilitas umum.');
+
         $validated = $request->validate([
             'fasilitas_id' => 'required|exists:fasilitas_umums,id',
             'delivery_method' => 'nullable|string|in:antar,jemput,lokasi,ditempat,ambil_sendiri',

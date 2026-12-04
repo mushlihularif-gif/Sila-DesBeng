@@ -46,6 +46,7 @@ class GasOrdering
 
     public function checkEligibility(User $user, Gas $gas, int $quantity, ?FamilyCard $family = null): void
     {
+        abort_unless($user->verification_status === 'verified', 403, 'Verifikasi identitas terlebih dahulu sebelum memesan gas.');
         abort_unless($this->visibleQuery($user)->whereKey($gas->id)->exists(), 403, 'Layanan gas ini tidak tersedia untuk wilayah akun Anda.');
         if ($gas->status !== 'tersedia' || $quantity < 1 || !$gas->hasStock($quantity)) {
             throw ValidationException::withMessages(['quantity' => 'Gas sedang tidak tersedia atau stok tidak mencukupi.']);

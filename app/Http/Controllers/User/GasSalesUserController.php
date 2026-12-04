@@ -76,6 +76,11 @@ class GasSalesUserController extends Controller
 
     public function booking($id)
     {
+        // Validasi KYC: Pengguna harus sudah terverifikasi sebelum masuk form pemesanan
+        if (auth()->user()->verification_status !== 'verified') {
+            return redirect()->route('gas.sales.show', $id)->with('show_kyc_modal', true);
+        }
+
         // Ambil data produk gas spesifik
         $item = app(\App\Services\GasOrdering::class)->visibleQuery(auth()->user())->findOrFail($id);
         $user = auth()->user();

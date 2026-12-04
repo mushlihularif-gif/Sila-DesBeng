@@ -168,6 +168,7 @@ class PartnerApplicationController extends Controller
         }
 
         abort_unless($user && $user->status === 'aktif', 403);
+        abort_unless($user->verification_status === 'verified', 403, 'Verifikasi identitas terlebih dahulu sebelum mengajukan kepengurusan wilayah.');
         $request->merge(['applicant_name' => $user->name, 'contact_email' => $user->email]);
         if (in_array($request->region_type, ['rw', 'rt'], true) && ! $userDesa) {
             return back()->withInput()->withErrors(['parent_region_id' => 'Lengkapi domisili desa pada akun sebelum mendaftar sebagai pengurus RT atau RW.']);

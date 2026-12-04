@@ -16,7 +16,7 @@ class MobilBookingController extends Controller
     {
         // Validasi KYC: Pengguna harus sudah terverifikasi
         if (Auth::user()->verification_status !== 'verified') {
-            return redirect()->back()->with('show_kyc_modal', true);
+            return redirect()->route('mobil.rental.show', $itemId)->with('show_kyc_modal', true);
         }
 
         $item = Mobil::inCatalog()->findOrFail($itemId);
@@ -58,6 +58,8 @@ class MobilBookingController extends Controller
 
     public function store(Request $request)
     {
+        abort_unless(Auth::user()?->verification_status === 'verified', 403, 'Verifikasi identitas terlebih dahulu sebelum menyewa kendaraan.');
+
         $validated = $request->validate([
             'mobil_id' => 'required|exists:mobils,id',
             'jenis_sewa' => 'required|in:harian,borongan',
