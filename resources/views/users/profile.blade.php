@@ -527,7 +527,7 @@
                             <label class="block text-sm font-bold text-gray-800 mb-2">Kecamatan Tujuan</label>
                             <div class="w-full px-4 py-2.5 bg-gray-100 border border-gray-200 rounded-xl text-gray-700 text-sm font-semibold flex items-center justify-between">
                                 <span>Kecamatan Bengkalis</span>
-                                <span class="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded font-normal">Terkunci</span>
+                                <span class="text-xs bg-gray-200 text-gray-600 px-2 py-0.5 rounded font-normal">Wilayah Layanan</span>
                             </div>
                             <input type="hidden" id="select-kecamatan-mutasi" value="{{ $kecamatansData->first()->id ?? '' }}">
                         </div>

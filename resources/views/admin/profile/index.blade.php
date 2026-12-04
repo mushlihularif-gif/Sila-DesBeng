@@ -269,7 +269,7 @@
                                         </span>
                                         <input class="form-control bg-light text-muted border-start-0" type="email" id="email" name="email"
                                             value="{{ old('email', $user->email ?? '') }}"
-                                            placeholder="admin@example.com" readonly />
+                                            placeholder="admin@segidaerah.id" readonly />
                                         <span class="input-group-text bg-light text-muted" title="Tidak dapat diubah">
                                             <i class="bx bx-lock-alt"></i>
                                         </span>

@@ -135,7 +135,7 @@
                 <input type="hidden" name="otp_method" value="email">
                 <!-- Removed Nama Lengkap because it is retrieved from Google Session -->
                 <div class="rounded-lg border border-gray-200 bg-gray-100 px-4 py-2.5 text-sm text-gray-700">
-                    Wilayah penelitian: <strong>Kecamatan Bengkalis</strong>
+                    Wilayah: <strong>Kecamatan Bengkalis</strong>
                 </div>
                 <div>
                     <select name="region_id" id="google-reg-desa" required disabled class="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none transition text-sm disabled:bg-gray-100 disabled:cursor-not-allowed">
@@ -217,7 +217,7 @@
                 </div>
 
                 <div class="rounded-lg border border-gray-300 bg-gray-100 px-4 py-2.5 text-sm text-gray-700">
-                    Wilayah pendaftaran terkunci: <strong>Kecamatan Bengkalis</strong>
+                    Wilayah: <strong>Kecamatan Bengkalis</strong>
                 </div>
                 <div>
                     <select name="region_id" id="reg-desa" disabled required class="w-full px-4 py-2.5 rounded-lg border border-gray-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 outline-none transition text-sm disabled:bg-gray-100 disabled:cursor-not-allowed">

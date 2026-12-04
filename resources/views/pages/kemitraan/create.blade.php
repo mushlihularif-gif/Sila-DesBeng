@@ -490,7 +490,7 @@
                                         <label class="block text-xs font-semibold text-gray-500 mb-1 uppercase">Kabupaten</label>
                                         <div class="py-2.5 px-4 w-full border border-gray-300 rounded-lg bg-gray-100 text-gray-700 text-sm font-bold shadow-sm flex items-center justify-between">
                                             <span>Bengkalis</span>
-                                            <span class="text-[11px] bg-gray-200 text-gray-600 px-2 py-0.5 rounded font-normal">Terkunci</span>
+                                            <span class="text-[11px] bg-gray-200 text-gray-600 px-2 py-0.5 rounded font-normal">Wilayah Layanan</span>
                                         </div>
                                     </div>
                                     
@@ -616,7 +616,7 @@
                                         <label class="block text-xs font-semibold text-gray-500 mb-1 uppercase">Kabupaten</label>
                                         <div class="py-2.5 px-4 w-full border border-gray-300 rounded-lg bg-gray-100 text-gray-700 text-sm font-bold shadow-sm flex items-center justify-between">
                                             <span>Bengkalis</span>
-                                            <span class="text-[11px] bg-gray-200 text-gray-600 px-2 py-0.5 rounded font-normal">Terkunci</span>
+                                            <span class="text-[11px] bg-gray-200 text-gray-600 px-2 py-0.5 rounded font-normal">Wilayah Layanan</span>
                                         </div>
                                     </div>
                                     
@@ -625,7 +625,7 @@
                                         <label class="block text-xs font-semibold text-gray-500 mb-1 uppercase">Kecamatan</label>
                                         <div class="py-2.5 px-4 w-full border border-gray-300 rounded-lg bg-gray-100 text-gray-700 text-sm font-bold shadow-sm flex items-center justify-between">
                                             <span>{{ $kecamatans->first()->name ?? 'Kecamatan Bengkalis' }}</span>
-                                            <span class="text-[11px] bg-gray-200 text-gray-600 px-2 py-0.5 rounded font-normal">Terkunci</span>
+                                            <span class="text-[11px] bg-gray-200 text-gray-600 px-2 py-0.5 rounded font-normal">Wilayah Layanan</span>
                                         </div>
                                         <input type="hidden" id="sel_kecamatan" value="{{ $kecamatans->first()->id ?? '' }}">
                                     </div>

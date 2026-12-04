@@ -894,7 +894,7 @@
                             <label class="form-label fw-semibold">Dari Kecamatan <span class="text-danger">*</span></label>
                             <div class="form-control bg-light border d-flex align-items-center justify-content-between py-2">
                                 <span class="fw-semibold text-dark">Kecamatan Bengkalis</span>
-                                <span class="badge bg-label-primary rounded-pill" style="font-size: 0.7rem;">Terkunci</span>
+                                <span class="badge bg-label-primary rounded-pill" style="font-size: 0.7rem;">Wilayah Layanan</span>
                             </div>
                             <input type="hidden" id="selectKecamatanTarik" value="{{ \App\Models\Region::where('type', 'kecamatan')->where('name', 'Kecamatan Bengkalis')->value('id') }}">
                         </div>
@@ -1014,7 +1014,7 @@
                             <label class="form-label fw-semibold">Kecamatan Tujuan <span class="text-danger">*</span></label>
                             <div class="form-control bg-light border d-flex align-items-center justify-content-between py-2">
                                 <span class="fw-semibold text-dark">Kecamatan Bengkalis</span>
-                                <span class="badge bg-label-primary rounded-pill" style="font-size: 0.7rem;">Terkunci</span>
+                                <span class="badge bg-label-primary rounded-pill" style="font-size: 0.7rem;">Wilayah Layanan</span>
                             </div>
                             <input type="hidden" id="selectKecamatan" value="{{ \App\Models\Region::where('type', 'kecamatan')->where('name', 'Kecamatan Bengkalis')->value('id') }}">
                         </div>
