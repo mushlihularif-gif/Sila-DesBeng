@@ -51,6 +51,21 @@ class IdentityReviewService
                     $kyc->desa_from_ocr = $targetRegion->name;
                     $kyc->kecamatan_from_ocr = IdentityRegionResolver::BENGKALIS_DISTRICT_NAME;
                 }
+
+                // Lengkapi RT/RW (dan alamat) dari hasil e-KTP terverifikasi hanya bila masih kosong
+                // agar domisili warga yang sudah diisi tidak tertimpa, namun tetap terisi setelah pindah desa.
+                $ocrRt = trim((string) ($kyc->rt_from_ocr ?? ''));
+                $ocrRw = trim((string) ($kyc->rw_from_ocr ?? ''));
+                $ocrAddress = trim((string) ($kyc->address_from_ocr ?? ''));
+                if ($ocrRt !== '' && blank($owner->rt)) {
+                    $owner->rt = $ocrRt;
+                }
+                if ($ocrRw !== '' && blank($owner->rw)) {
+                    $owner->rw = $ocrRw;
+                }
+                if ($ocrAddress !== '' && blank($owner->address)) {
+                    $owner->address = $ocrAddress;
+                }
             }
             $owner->verification_status = $approved ? 'verified' : 'rejected';
             $owner->verified_at = $approved ? now() : null;

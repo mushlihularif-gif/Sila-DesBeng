@@ -55,7 +55,41 @@ class AdminNotification extends Model
     {
         if (!$pengguna) return $query->whereRaw('1 = 0');
         if ($pengguna->bolehAksesPlatform()) {
-            return $query->whereNull('region_id');
+            if ($pengguna->role !== 'super_admin') {
+                return $query->whereNull('region_id');
+            }
+
+            // Super Admin melihat notifikasi platform (region_id NULL) ditambah
+            // notifikasi KYC dari desa/kelurahan Kecamatan Bengkalis yang belum
+            // memiliki Admin Desa aktif agar tidak ada pengajuan warga yang terlewat.
+            $resolver = app(\App\Services\IdentityRegionResolver::class);
+            $bengkalisIds = $resolver->isScopeActive() ? $resolver->bengkalisScopeRegionIds() : null;
+
+            $coveredRegionIds = [];
+            $activeDesaRegionIds = User::where('role', 'admin_desa')
+                ->where('status', '!=', 'non_aktif')
+                ->whereNotNull('region_id')
+                ->pluck('region_id')
+                ->map(fn ($id) => (int) $id)
+                ->unique();
+
+            foreach ($activeDesaRegionIds as $desaRegionId) {
+                $coveredRegionIds[] = $desaRegionId;
+                foreach (Region::getDescendantIds($desaRegionId) as $descId) {
+                    $coveredRegionIds[] = (int) $descId;
+                }
+            }
+            $coveredRegionIds = array_values(array_unique($coveredRegionIds));
+
+            return $query->where(function ($q) use ($bengkalisIds, $coveredRegionIds) {
+                $q->whereNull('region_id')
+                    ->orWhere(function ($kycQ) use ($bengkalisIds, $coveredRegionIds) {
+                        $kycQ->whereIn('type', ['kyc', 'kyc_verification'])
+                            ->whereNotNull('region_id')
+                            ->when($bengkalisIds !== null, fn ($scopeQ) => $scopeQ->whereIn('region_id', $bengkalisIds))
+                            ->when(! empty($coveredRegionIds), fn ($uncoveredQ) => $uncoveredQ->whereNotIn('region_id', $coveredRegionIds));
+                    });
+            });
         }
 
         if ($pengguna->isStaff()) {

@@ -137,7 +137,7 @@
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                             </div>
                             <p class="text-xs text-blue-900 leading-relaxed">
-                                <strong>Kepatuhan UU PDP No. 27 Tahun 2022:</strong> Foto fisik e-KTP dan selfie biometrik telah <strong>dimusnahkan secara permanen</strong> dari penyimpanan server (*Zero Footprint*). Data NIK terenkripsi dan ditutup sebagian untuk menjaga privasi Anda.
+                                <strong>Kepatuhan UU PDP No. 27 Tahun 2022:</strong> Foto fisik e-KTP dan selfie biometrik telah <strong>dimusnahkan secara permanen</strong> dari penyimpanan server (<em>Zero Footprint</em>). Data NIK terenkripsi dan ditutup sebagian untuk menjaga privasi Anda.
                             </p>
                         </div>
                     </div>
@@ -226,7 +226,11 @@
                                             <td style="width: 24%; max-width: 78px; font-weight: 800; text-transform: uppercase; color: #12385c; vertical-align: middle; white-space: nowrap; padding: 3.5px 0;">ALAMAT</td>
                                             <td style="width: 10px; text-align: center; font-weight: 800; color: #12385c; vertical-align: middle; padding: 3.5px 0;">:</td>
                                             <td style="font-weight: 700; text-transform: uppercase; color: #0c2842; vertical-align: middle; padding: 3.5px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                                {{ ($user->rt || $user->rw) ? ('RT ' . ($user->rt ?: '-') . ' / RW ' . ($user->rw ?: '-')) : '-' }}
+                                                @php
+                                                    $displayRt = $user->rt ?: $kyc?->rt_from_ocr;
+                                                    $displayRw = $user->rw ?: $kyc?->rw_from_ocr;
+                                                @endphp
+                                                {{ ($displayRt || $displayRw) ? ('RT ' . ($displayRt ?: '-') . ' / RW ' . ($displayRw ?: '-')) : '-' }}
                                             </td>
                                         </tr>
 

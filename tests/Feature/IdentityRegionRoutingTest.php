@@ -137,6 +137,9 @@ class IdentityRegionRoutingTest extends TestCase
             $this->assertSame('verified', $citizen->verification_status);
             $this->assertSame('BUDI SANTOSO', $citizen->name);
             $this->assertSame(12, (int) $citizen->region_id);
+            $this->assertSame('003', $citizen->rt);
+            $this->assertSame('002', $citizen->rw);
+            $this->assertSame('JL. UTAMA PENEBAL', $citizen->address);
             Storage::disk('private')->assertMissing($paths);
         }
     }
@@ -370,5 +373,66 @@ class IdentityRegionRoutingTest extends TestCase
         $this->assertNull($citizen->rt);
         $this->assertNull($citizen->rw);
         Storage::disk('private')->assertMissing($paths);
+    }
+
+    public function test_super_admin_receives_kyc_bell_notification_only_for_bengkalis_villages_without_active_admin_desa(): void
+    {
+        $this->seedBengkalisScope();
+        DB::table('regions')->insert([
+            ['id' => 98, 'name' => 'Kecamatan Bantan', 'type' => 'kecamatan', 'parent_id' => null],
+            ['id' => 99, 'name' => 'Desa Selat Baru', 'type' => 'desa', 'parent_id' => 98],
+        ]);
+        DB::table('users')->insert([
+            ['id' => 3, 'name' => 'Admin Ketam Putih', 'role' => 'admin_desa', 'status' => 'aktif', 'region_id' => 11],
+            ['id' => 4, 'name' => 'Admin Penebal Nonaktif', 'role' => 'admin_desa', 'status' => 'non_aktif', 'region_id' => 12],
+            ['id' => 5, 'name' => 'Super Admin', 'role' => 'super_admin', 'status' => 'aktif', 'region_id' => null],
+            ['id' => 6, 'name' => 'Staf Platform', 'role' => 'staff', 'status' => 'aktif', 'region_id' => null],
+        ]);
+
+        $superAdmin = User::findOrFail(5);
+        $adminKetamPutih = User::findOrFail(3);
+        $platformStaff = User::findOrFail(6);
+
+        $penebalKycNotif = \App\Models\AdminNotification::create([
+            'type' => 'kyc', 'reference_id' => 101, 'region_id' => 12,
+            'title' => 'KYC Penebal', 'message' => 'Desa tanpa admin aktif', 'is_read' => false,
+        ]);
+        $ketamPutihKycNotif = \App\Models\AdminNotification::create([
+            'type' => 'kyc', 'reference_id' => 102, 'region_id' => 11,
+            'title' => 'KYC Ketam Putih', 'message' => 'Desa sudah punya admin aktif', 'is_read' => false,
+        ]);
+        $penebalGasNotif = \App\Models\AdminNotification::create([
+            'type' => 'gas_order', 'reference_id' => 103, 'region_id' => 12,
+            'title' => 'Order Gas', 'message' => 'Bukan KYC', 'is_read' => false,
+        ]);
+        $outsideKycNotif = \App\Models\AdminNotification::create([
+            'type' => 'kyc', 'reference_id' => 104, 'region_id' => 99,
+            'title' => 'KYC Luar Bengkalis', 'message' => 'Luar cakupan', 'is_read' => false,
+        ]);
+        $globalNotif = \App\Models\AdminNotification::create([
+            'type' => 'layanan_baru', 'reference_id' => 105, 'region_id' => null,
+            'title' => 'Global', 'message' => 'Notif platform', 'is_read' => false,
+        ]);
+
+        // Super Admin melihat notifikasi global + KYC Desa Penebal (belum punya admin_desa aktif).
+        $superIds = \App\Models\AdminNotification::untukPengguna($superAdmin)->pluck('id')->all();
+        $this->assertContains($globalNotif->id, $superIds);
+        $this->assertContains($penebalKycNotif->id, $superIds);
+        $this->assertNotContains($ketamPutihKycNotif->id, $superIds);
+        $this->assertNotContains($penebalGasNotif->id, $superIds);
+        $this->assertNotContains($outsideKycNotif->id, $superIds);
+
+        // Admin Ketam Putih hanya melihat KYC desanya sendiri.
+        $ketamIds = \App\Models\AdminNotification::untukPengguna($adminKetamPutih)->pluck('id')->all();
+        $this->assertSame([$ketamPutihKycNotif->id], $ketamIds);
+
+        // Staf Platform tidak boleh menerima notifikasi KYC wilayah.
+        $staffIds = \App\Models\AdminNotification::untukPengguna($platformStaff)->pluck('id')->all();
+        $this->assertNotContains($penebalKycNotif->id, $staffIds);
+
+        // Begitu Admin Desa Penebal diaktifkan, notifikasi KYC Penebal berpindah dari lonceng Super Admin ke Admin Penebal.
+        DB::table('users')->where('id', 4)->update(['status' => 'aktif']);
+        $this->assertNotContains($penebalKycNotif->id, \App\Models\AdminNotification::untukPengguna($superAdmin)->pluck('id')->all());
+        $this->assertContains($penebalKycNotif->id, \App\Models\AdminNotification::untukPengguna(User::findOrFail(4))->pluck('id')->all());
     }
 }

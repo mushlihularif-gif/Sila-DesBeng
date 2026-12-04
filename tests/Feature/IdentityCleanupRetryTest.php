@@ -98,9 +98,47 @@ class IdentityCleanupRetryTest extends TestCase
     {
         $this->artisan('kyc:clean-drafts', ['--hours' => 0])->assertFailed();
         $this->artisan('kyc:clean-files', ['--limit' => -1])->assertFailed();
+        $this->artisan('kyc:clean-files', ['--orphan-hours' => 0])->assertFailed();
         $cleanup = app(IdentityFileCleanup::class);
         $this->assertFalse($cleanup->attempt('untracked.enc'));
         $this->expectException(\InvalidArgumentException::class);
         $cleanup->enqueue('../outside.enc');
+    }
+
+    public function test_clean_files_prunes_only_old_unreferenced_orphan_enc_files_safely(): void
+    {
+        $disk = Storage::disk('private');
+
+        // 1. Berkas aktif (pending) yang usianya sudah 3 hari TETAP wajib dipertahankan.
+        $activePending = $this->pending();
+        touch($disk->path($activePending->ktp_image_path), now()->subHours(72)->getTimestamp());
+        touch($disk->path($activePending->face_image_path), now()->subHours(72)->getTimestamp());
+
+        // 2. Berkas yatim lama (> 24 jam) tanpa referensi DB wajib disapu otomatis.
+        $oldOrphanKtp = 'kyc/ktp/ktp_6aeaa591e710b.enc';
+        $oldOrphanFace = 'kyc/face/face_6aa0db1b4a670.enc';
+        $disk->put($oldOrphanKtp, '$chacha20$legacy-orphan-ktp');
+        $disk->put($oldOrphanFace, '$chacha20$legacy-orphan-face');
+        touch($disk->path($oldOrphanKtp), now()->subHours(25)->getTimestamp());
+        touch($disk->path($oldOrphanFace), now()->subHours(25)->getTimestamp());
+
+        // 3. Berkas yatim yang masih baru (< 24 jam, misal unggahan berjalan) TIDAK boleh disentuh.
+        $recentOrphan = 'kyc/ktp/ktp_recent_upload.enc';
+        $disk->put($recentOrphan, '$chacha20:v2$recent');
+        touch($disk->path($recentOrphan), now()->subHours(2)->getTimestamp());
+
+        // 4. Berkas di luar folder identitas / non-.enc TIDAK boleh disentuh.
+        $unrelatedFile = 'partners/dokumen_mitra.pdf';
+        $disk->put($unrelatedFile, 'pdf-content');
+        touch($disk->path($unrelatedFile), now()->subHours(72)->getTimestamp());
+
+        $this->artisan('kyc:clean-files')->assertSuccessful();
+
+        $disk->assertMissing($oldOrphanKtp);
+        $disk->assertMissing($oldOrphanFace);
+        $disk->assertExists($activePending->ktp_image_path);
+        $disk->assertExists($activePending->face_image_path);
+        $disk->assertExists($recentOrphan);
+        $disk->assertExists($unrelatedFile);
     }
 }
