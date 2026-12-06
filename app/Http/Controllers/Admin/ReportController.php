@@ -611,19 +611,23 @@ class ReportController extends Controller
     {
         FinanceRecords::authorize();
         $request->validate([
-            'filter' => 'nullable|in:minggu_ini,bulan_ini,tahun_ini,semua',
+            'filter' => 'nullable|in:hari_ini,minggu_ini,bulan_ini,tahun_ini,semua',
             'type' => 'nullable|in:all,income,expense',
         ]);
         $filter = $request->input('filter', 'bulan_ini');
         $entryFilter = $request->input('type', 'all');
         $activeServices = $this->getActivatedServices();
         $queryStartDate = match ($filter) {
-            'minggu_ini' => now()->startOfWeek(), 'bulan_ini' => now()->startOfMonth(), 'tahun_ini' => now()->startOfYear(), default => null
+            'hari_ini' => now()->startOfDay(),
+            'minggu_ini' => now()->startOfWeek(),
+            'bulan_ini' => now()->startOfMonth(),
+            'tahun_ini' => now()->startOfYear(),
+            default => null,
         };
         $queryEndDate = now();
         $query = FinanceRecords::payments()->when($queryStartDate, fn ($q) => $q->whereBetween('created_at', [$queryStartDate, $queryEndDate]));
         $names = ['rental' => 'Sewa Alat', 'gas' => 'Gas Daerah', 'mobil' => 'Sewa Transportasi', 'fasilitas' => 'Fasilitas Umum', 'pasar' => 'Arsip Pasar Daerah'];
-        $history = $query->get()->map(function ($entry) use ($names) {
+        $history = $query->get()->toBase()->map(function ($entry) use ($names) {
             return (object) ['id' => $entry->reference_id, 'entry_type' => ManualReport::TYPE_INCOME,
                 'type' => $names[$entry->reference_type],
                 'item_name' => 'Pembayaran pesanan #'.$entry->reference_id,
@@ -642,7 +646,7 @@ class ReportController extends Controller
                 ->whereDate('transaction_date', '<=', $queryEndDate->toDateString());
         }
 
-        $manual = $manualQuery->get()->map(function ($item) {
+        $manual = $manualQuery->get()->toBase()->map(function ($item) {
             $isExpense = $item->isExpense();
 
             return (object) [
@@ -664,7 +668,7 @@ class ReportController extends Controller
             ];
         });
 
-        $allHistory = $history->merge($manual)->sortByDesc('date')->values();
+        $allHistory = $history->concat($manual)->sortByDesc('date')->values();
         $totalPemasukan = (float) $allHistory->where('entry_type', ManualReport::TYPE_INCOME)->sum('amount');
         $totalPengeluaran = (float) $allHistory->where('entry_type', ManualReport::TYPE_EXPENSE)->sum('amount');
         $kasBersih = $totalPemasukan - $totalPengeluaran;

@@ -289,9 +289,14 @@
                     </small>
                 </div>
                 <div class="col-12 col-md-4 text-start text-md-end no-print">
-                    <a href="{{ route('admin.laporan.pendapatan.riwayat') }}" class="btn btn-light rounded-pill px-4 fw-semibold text-primary shadow-sm">
+                    <a href="{{ route('admin.laporan.pendapatan.riwayat') }}" class="btn btn-light rounded-pill px-4 fw-semibold text-primary shadow-sm mb-2">
                         <i class="bx bx-list-ul me-1"></i>Lihat Rincian Kas
                     </a>
+                    <div class="d-flex flex-wrap gap-1 justify-content-start justify-content-md-end">
+                        <a href="{{ route('admin.laporan.pendapatan.riwayat', ['filter' => 'hari_ini']) }}" class="badge rounded-pill text-white text-decoration-none px-2 py-1" style="background: rgba(255,255,255,0.2); font-size: 0.72rem;">Hari Ini</a>
+                        <a href="{{ route('admin.laporan.pendapatan.riwayat', ['filter' => 'minggu_ini']) }}" class="badge rounded-pill text-white text-decoration-none px-2 py-1" style="background: rgba(255,255,255,0.2); font-size: 0.72rem;">Minggu Ini</a>
+                        <a href="{{ route('admin.laporan.pendapatan.riwayat', ['filter' => 'bulan_ini']) }}" class="badge rounded-pill text-white text-decoration-none px-2 py-1" style="background: rgba(255,255,255,0.2); font-size: 0.72rem;">Bulan Ini</a>
+                    </div>
                 </div>
             </div>
 
@@ -592,6 +597,33 @@
                         </div>
                     </div>
                     @endif
+
+                    @php
+                        $mIncome = (float) ($totalPendapatanData['total']['revenue'] ?? 0);
+                        $mExpense = (float) ($totalPendapatanData['expenses']['total'] ?? 0);
+                        $mNet = (float) ($totalPendapatanData['net_balance'] ?? ($mIncome - $mExpense));
+                        $mNetSign = $mNet < 0 ? '-' : '';
+                    @endphp
+                    <div class="row g-2 pt-2 mt-1 border-top">
+                        <div class="col-12 col-sm-4">
+                            <div class="rounded-3 bg-label-success px-3 py-2 h-100">
+                                <small class="text-success fw-semibold d-block" style="font-size: 0.7rem;">Pemasukan Bulan Ini</small>
+                                <div class="fw-bold text-success">+Rp {{ number_format($mIncome, 0, ',', '.') }}</div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-4">
+                            <div class="rounded-3 bg-label-danger px-3 py-2 h-100">
+                                <small class="text-danger fw-semibold d-block" style="font-size: 0.7rem;">Pengeluaran Bulan Ini</small>
+                                <div class="fw-bold text-danger">-Rp {{ number_format($mExpense, 0, ',', '.') }}</div>
+                            </div>
+                        </div>
+                        <div class="col-12 col-sm-4">
+                            <div class="rounded-3 {{ $mNet < 0 ? 'bg-label-danger' : 'bg-label-primary' }} px-3 py-2 h-100">
+                                <small class="{{ $mNet < 0 ? 'text-danger' : 'text-primary' }} fw-semibold d-block" style="font-size: 0.7rem;">Kas Bersih Bulan Ini</small>
+                                <div class="fw-bold {{ $mNet < 0 ? 'text-danger' : 'text-primary' }}">{{ $mNetSign }}Rp {{ number_format(abs($mNet), 0, ',', '.') }}</div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -900,9 +932,9 @@
                                     <label class="form-label fw-semibold text-dark small mb-1" id="categoryLabel">Sektor Layanan <span class="text-danger">*</span></label>
                                     <select class="form-select" id="category" name="category" required>
                                         <option value="">Pilih Kategori...</option>
-                                        <option value="belanja_stok" data-scope="expense" hidden>Belanja Stok Barang / Gas</option>
-                                        <option value="perawatan" data-scope="expense" hidden>Perawatan &amp; Servis Aset</option>
-                                        <option value="operasional" data-scope="expense" hidden>Biaya Operasional Desa</option>
+                                        <option value="belanja_stok" data-scope="expense" hidden disabled>Belanja Stok Barang / Gas</option>
+                                        <option value="perawatan" data-scope="expense" hidden disabled>Perawatan &amp; Servis Aset</option>
+                                        <option value="operasional" data-scope="expense" hidden disabled>Biaya Operasional Desa</option>
                                         @if($isRentalActive || $totalActive === 0)
                                             <option value="penyewaan" data-scope="both">Penyewaan Alat</option>
                                         @endif

@@ -62,6 +62,7 @@ class PaymentVerificationAndReportsTest extends TestCase
             $t->integer('region_id')->nullable();
             $t->string('proof_image')->nullable();
         });
+        (require database_path('migrations/2026_12_06_000001_add_entry_type_to_manual_reports_table.php'))->up();
 
         Schema::create('system_settings', fn (Blueprint $t) => $t->id());
         Schema::create('staff_permissions', function (Blueprint $t) {
@@ -557,5 +558,43 @@ class PaymentVerificationAndReportsTest extends TestCase
             ->assertSee('Nominal Dibayarkan')
             ->assertSee('Rp 200.000')
             ->assertSee('LUNAS');
+
+        // Catat pengeluaran operasional Rp 75.000: totalPendapatan harus TETAP Rp 300.000, pengeluaran Rp 75.000, kasBersih Rp 225.000
+        ManualReport::create([
+            'entry_type' => ManualReport::TYPE_EXPENSE,
+            'category' => 'belanja_stok',
+            'name' => 'Belanja Stok Gas LPG',
+            'description' => 'Beli ulang stok tabung gas desa di pangkalan resmi',
+            'amount' => 75000,
+            'quantity' => 1,
+            'payment_method' => 'transfer',
+            'transaction_date' => today(),
+            'created_by' => 4,
+            'region_id' => 1,
+        ]);
+
+        $this->actingAs($this->user(4));
+        $cashbookView = app(ReportController::class)->income(Request::create('/admin/laporan/pendapatan', 'GET', ['year' => now()->year, 'month' => now()->month]));
+        $cbData = $cashbookView->getData();
+        $this->assertEquals(300000, $cbData['totalPendapatan']);
+        $this->assertEquals(75000, $cbData['totalPengeluaran']);
+        $this->assertEquals(225000, $cbData['kasBersih']);
+        $this->assertEquals(300000, $cbData['totalPendapatanData']['total']['revenue']);
+        $this->assertEquals(75000, $cbData['totalPendapatanData']['expenses']['total']);
+        $this->assertEquals(225000, $cbData['totalPendapatanData']['net_balance']);
+
+        // Render penuh Blade income & income_history (memastikan nol error runtime pada template)
+        $incomeSectionHtml = $cashbookView->renderSections()['content'] ?? '';
+        $this->assertStringContainsString('Kas Bersih Layanan Tahun', $incomeSectionHtml);
+        $this->assertStringContainsString('225.000', $incomeSectionHtml);
+        $this->assertStringContainsString('Belanja Stok Gas LPG', $incomeSectionHtml);
+        $this->assertStringContainsString('Beli ulang stok tabung gas desa di pangkalan resmi', $incomeSectionHtml);
+
+        $historyView = app(ReportController::class)->incomeHistory(Request::create('/admin/laporan/pendapatan/riwayat', 'GET', ['filter' => 'hari_ini']));
+        $historySectionHtml = $historyView->renderSections()['content'] ?? '';
+        $this->assertStringContainsString('300.000', $historySectionHtml);
+        $this->assertStringContainsString('75.000', $historySectionHtml);
+        $this->assertStringContainsString('225.000', $historySectionHtml);
+        $this->assertStringContainsString('Kas Keluar', $historySectionHtml);
     }
 }

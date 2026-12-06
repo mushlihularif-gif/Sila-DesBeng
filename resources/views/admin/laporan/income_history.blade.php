@@ -37,6 +37,7 @@
 
 @php
     $filterLabels = [
+        'hari_ini' => 'Hari Ini',
         'minggu_ini' => 'Minggu Ini',
         'bulan_ini' => 'Bulan Ini',
         'tahun_ini' => 'Tahun Ini',

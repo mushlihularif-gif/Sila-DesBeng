@@ -370,4 +370,68 @@ class FinanceAuditTest extends TestCase
         $this->assertEquals(42000, $afterCancel['net_balance']);
         Storage::disk('private')->assertExists($expense->proof_image);
     }
+
+    public function test_period_filters_daily_weekly_monthly_yearly_and_all_keep_income_separate_from_expenses(): void
+    {
+        // Transaksi HARI INI: Pemasukan Rp 100.000, Pengeluaran Rp 35.000 => Kas Bersih Rp 65.000
+        $this->manual([
+            'entry_type' => ManualReport::TYPE_INCOME,
+            'category' => 'gas',
+            'name' => 'Penjualan Gas Hari Ini',
+            'amount' => 100000,
+            'quantity' => 1,
+            'transaction_date' => today(),
+        ]);
+        $this->manual([
+            'entry_type' => ManualReport::TYPE_EXPENSE,
+            'category' => 'belanja_stok',
+            'name' => 'Beli Stok Gas Hari Ini',
+            'description' => 'Pembelian stok harian di agen resmi',
+            'amount' => 35000,
+            'quantity' => 1,
+            'transaction_date' => today(),
+        ]);
+
+        // Transaksi 2 TAHUN LALU: tidak boleh masuk hari_ini/minggu_ini/bulan_ini/tahun_ini, tapi masuk 'semua'
+        $this->manual([
+            'entry_type' => ManualReport::TYPE_INCOME,
+            'category' => 'penyewaan',
+            'name' => 'Sewa Tenda Lama',
+            'amount' => 500000,
+            'quantity' => 1,
+            'transaction_date' => today()->subYears(2),
+        ]);
+        $this->manual([
+            'entry_type' => ManualReport::TYPE_EXPENSE,
+            'category' => 'perawatan',
+            'name' => 'Servis Tenda Lama',
+            'description' => 'Perbaikan rangka tenda dua tahun lalu',
+            'amount' => 100000,
+            'quantity' => 1,
+            'transaction_date' => today()->subYears(2),
+        ]);
+
+        $controller = app(ReportController::class);
+        foreach (['hari_ini', 'minggu_ini', 'bulan_ini', 'tahun_ini'] as $period) {
+            $data = $controller->incomeHistory(Request::create('/', 'GET', ['filter' => $period]))->getData();
+            $this->assertEquals(100000, $data['totalPemasukan'], "Pemasukan salah pada periode {$period}");
+            $this->assertEquals(35000, $data['totalPengeluaran'], "Pengeluaran salah pada periode {$period}");
+            $this->assertEquals(65000, $data['kasBersih'], "Kas bersih salah pada periode {$period}");
+        }
+
+        $allData = $controller->incomeHistory(Request::create('/', 'GET', ['filter' => 'semua']))->getData();
+        $this->assertEquals(600000, $allData['totalPemasukan']);
+        $this->assertEquals(135000, $allData['totalPengeluaran']);
+        $this->assertEquals(465000, $allData['kasBersih']);
+
+        // Ringkasan tahunan & bulanan menjaga Total Pendapatan tetap Rp 100.000, Pengeluaran Rp 35.000, Kas Bersih Rp 65.000
+        $yearly = FinanceRecords::summary(now()->year);
+        $monthly = FinanceRecords::summary(now()->year, now()->month);
+        $this->assertEquals(100000, $yearly['total']['revenue']);
+        $this->assertEquals(35000, $yearly['expenses']['total']);
+        $this->assertEquals(65000, $yearly['net_balance']);
+        $this->assertEquals(100000, $monthly['total']['revenue']);
+        $this->assertEquals(35000, $monthly['expenses']['total']);
+        $this->assertEquals(65000, $monthly['net_balance']);
+    }
 }
