@@ -604,4 +604,115 @@ class PaymentVerificationAndReportsTest extends TestCase
         $refundsHtml = $refundsView->renderSections()['content'] ?? '';
         $this->assertStringContainsString('Buku Kas &amp; Pengeluaran', $refundsHtml);
     }
+
+    public function test_admin_can_cancel_confirmed_paid_order_restoring_stock_reversing_income_and_creating_refund_queue(): void
+    {
+        // 1. Warga pesan Tenda Rp 200.000 (stok awal = 5)
+        $order = $this->createTransferTentOrder();
+        $this->assertSame(5, Barang::find(1)->stok);
+
+        // 2. Admin verifikasi lunas + terlanjur klik Terima/Konfirmasi (stok turun jadi 4, pendapatan jadi Rp 200.000)
+        $this->actingAs($this->user(4));
+        $verifyReq = Request::create('/verify', 'POST', ['confirmed_amount' => '200000']);
+        $verifyReq->setUserResolver(fn () => $this->user(4));
+        app(RentalOrderActions::class)->admin($verifyReq, $order->id, 'verify');
+
+        $approveReq = Request::create('/approve', 'POST');
+        $approveReq->setUserResolver(fn () => $this->user(4));
+        app(RentalOrderActions::class)->admin($approveReq, $order->id, 'approved');
+
+        $order->refresh();
+        $this->assertSame('confirmed', $order->status);
+        $this->assertSame(4, Barang::find(1)->stok);
+        $this->assertEquals(200000, FinanceRecords::summary(now()->year)['total']['revenue']);
+
+        // 3. Alasan kosong/terlalu pendek ditolak validasi
+        try {
+            $badCancel = Request::create('/admin-cancel', 'POST', ['reason' => 'abc']);
+            $badCancel->setUserResolver(fn () => $this->user(4));
+            app(ReportController::class); // ensure loaded
+            app(\App\Http\Controllers\Admin\RequestController::class)->cancelByAdmin($badCancel, $order->id, 'rental');
+            $this->fail('Short cancellation reason should fail validation');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('reason', $e->errors());
+        }
+
+        // 4. Admin membatalkan langsung karena barang ternyata sudah disewa manual offline
+        $cancelReq = Request::create('/admin-cancel', 'POST', [
+            'reason' => 'Maaf, tenda sudah terlanjur disewa secara offline manual di kantor desa',
+        ]);
+        $cancelReq->setUserResolver(fn () => $this->user(4));
+        $cancelReq->headers->set('Accept', 'application/json');
+        $res = app(\App\Http\Controllers\Admin\RequestController::class)->cancelByAdmin($cancelReq, $order->id, 'rental');
+        $payload = $res->getData(true);
+
+        $this->assertTrue($payload['success']);
+        $this->assertSame('cancelled', $payload['status']);
+        $this->assertTrue($payload['refund_pending']);
+        $this->assertSame(route('admin.refunds.index'), $payload['refund_url']);
+
+        // Stok otomatis kembali 4 -> 5, pendapatan otomatis turun 200.000 -> 0, antrean refund aktif!
+        $this->assertSame('cancelled', $order->fresh()->status);
+        $this->assertSame(5, Barang::find(1)->stok);
+        $this->assertEquals(0, FinanceRecords::summary(now()->year)['total']['revenue']);
+
+        $pendingRefunds = FinanceRecords::pendingRefundsSummary();
+        $this->assertSame(1, $pendingRefunds['count']);
+        $this->assertEquals(200000, $pendingRefunds['amount']);
+
+        // Halaman Pengembalian Dana sekarang langsung menampilkan kartu kuning Rp 200.000
+        $refundsHtml = app(\App\Http\Controllers\Admin\RefundController::class)->index()
+            ->with('errors', new \Illuminate\Support\ViewErrorBag)
+            ->renderSections()['content'] ?? '';
+        $this->assertStringContainsString('Menunggu Pengembalian', $refundsHtml);
+        $this->assertStringContainsString('Rp 200.000', $refundsHtml);
+        $this->assertStringContainsString('Catat Dana Sudah Dikembalikan', $refundsHtml);
+
+        // 5. Pengujian yang sama untuk pesanan Gas terlanjur diterima (stok 10 -> 7 -> 10, refund Rp 66.000)
+        $this->actingAs($this->user(1));
+        $gasReq = Request::create('/gas/booking', 'POST', [
+            'gas_id' => 1,
+            'quantity' => 3,
+            'buyer_name' => 'Warga Gas',
+            'buyer_address' => 'Desa A',
+            'delivery_method' => 'jemput',
+            'payment_method' => 'tunai',
+        ]);
+        $gasReq->setUserResolver(fn () => $this->user(1));
+        $gasReq->headers->set('Accept', 'application/json');
+        $gasOrder = GasOrder::findOrFail(app(GasOrdering::class)->store($gasReq)['order_id']);
+
+        $this->actingAs($this->user(4));
+        $vGas = Request::create('/verify', 'POST', ['confirmed_amount' => '66000']);
+        $vGas->setUserResolver(fn () => $this->user(4));
+        app(GasOrderActions::class)->admin($vGas, $gasOrder->id, 'verify');
+
+        $aGas = Request::create('/approve', 'POST');
+        $aGas->setUserResolver(fn () => $this->user(4));
+        app(GasOrderActions::class)->admin($aGas, $gasOrder->id, 'approved');
+        $this->assertSame(7, Gas::find(1)->stok);
+        $this->assertEquals(66000, FinanceRecords::summary(now()->year)['total']['revenue']);
+
+        $cGas = Request::create('/admin-cancel', 'POST', ['reason' => 'Stok tabung gas habis terpakai penjualan offline']);
+        $cGas->setUserResolver(fn () => $this->user(4));
+        $cGas->headers->set('Accept', 'application/json');
+        $gasRes = app(\App\Http\Controllers\Admin\RequestController::class)->cancelByAdmin($cGas, $gasOrder->id, 'gas')->getData(true);
+
+        $this->assertTrue($gasRes['success']);
+        $this->assertTrue($gasRes['refund_pending']);
+        $this->assertSame('cancelled', $gasOrder->fresh()->status);
+        $this->assertSame(10, Gas::find(1)->stok);
+        $this->assertEquals(0, FinanceRecords::summary(now()->year)['total']['revenue']);
+        $this->assertSame(2, FinanceRecords::pendingRefundsSummary()['count']);
+        $this->assertEquals(266000, FinanceRecords::pendingRefundsSummary()['amount']);
+
+        // 6. Tidak boleh membatalkan pesanan yang sudah berstatus in_delivery / completed (409)
+        $gasOrder->update(['status' => 'in_delivery']);
+        try {
+            app(\App\Http\Controllers\Admin\RequestController::class)->cancelByAdmin($cGas, $gasOrder->id, 'gas');
+            $this->fail('Admin cancel on in_delivery order should return 409');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            $this->assertSame(409, $e->getStatusCode());
+        }
+    }
 }

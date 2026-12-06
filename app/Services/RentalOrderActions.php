@@ -14,7 +14,14 @@ class RentalOrderActions
         abort_unless($user && $user->isAdmin() && $user->region_id && $user->hasUnitPermission('sewa_alat'), 403);
         if ($action === 'returned') $request->validate(['return_time'=>'required|date|before_or_equal:now', 'returned_quantity'=>'required|integer|min:0', 'return_notes'=>'nullable|string|max:1000']);
         if (in_array($action, ['reject', 'reject-payment'], true)) $request->validate(['reason' => 'required|string|max:500']);
-        $order = DB::transaction(function () use ($request, $id, $action, $user) {
+        if ($action === 'admin_cancel') {
+            $request->validate(['reason' => 'required|string|min:5|max:500'], [
+                'reason.required' => 'Alasan pembatalan wajib diisi agar jelas bagi penyewa.',
+                'reason.min' => 'Alasan pembatalan minimal 5 karakter.',
+            ]);
+        }
+        $hadVerifiedManualPayment = false;
+        $order = DB::transaction(function () use ($request, $id, $action, $user, &$hadVerifiedManualPayment) {
             $order = RentalBooking::whereHas('barang', fn ($q) => $q->where('region_id', $user->region_id))->lockForUpdate()->findOrFail($id);
             abort_if(in_array($order->status, ['completed', 'cancelled', 'rejected'], true), 409, 'Pesanan sudah selesai atau dibatalkan.');
             abort_if($order->cancellation_status === 'pending', 409, 'Tangani permintaan pembatalan terlebih dahulu.');
@@ -71,6 +78,21 @@ class RentalOrderActions
                     WalletTransaction::batalkanDanRefund('rental', $id, 'Pesanan ditolak: '.$request->reason);
                     $message = 'Pesanan sewa alat ditolak: '.$request->reason.'. Jika sudah membayar manual, hubungi pengelola untuk pengembalian dana.';
                     break;
+                case 'admin_cancel':
+                    abort_unless(in_array($order->status, ['confirmed', 'approved', 'being_prepared'], true), 409, 'Pembatalan oleh admin hanya dapat dilakukan sebelum alat dikirim/diserahkan.');
+                    $hadVerifiedManualPayment = $ledger->contains(fn ($entry) => $entry->status === 'verified' && $entry->source === 'manual');
+                    $barang = Barang::lockForUpdate()->find($order->barang_id);
+                    if ($barang) {
+                        $barang->increment('stok', max(1, (int) $order->quantity));
+                    }
+                    $order->status = 'cancelled';
+                    $order->admin_notes = 'Dibatalkan pengelola: '.$request->reason;
+                    $order->cancellation_reason = 'Dibatalkan pengelola: '.$request->reason;
+                    $order->admin_cancellation_response = $request->reason;
+                    $order->cancellation_status = null;
+                    WalletTransaction::batalkanDanRefund('rental', $id, 'Dibatalkan pengelola: '.$request->reason);
+                    $message = 'Pesanan sewa alat dibatalkan pengelola: '.$request->reason.($hadVerifiedManualPayment ? '. Pembayaran Anda dicatat dalam antrean pengembalian dana oleh pengelola desa.' : '.');
+                    break;
                 case 'approved':
                 case 'confirmed':
                     abort_unless($order->status === 'pending', 409, 'Pesanan sudah diproses sebelumnya.');
@@ -123,8 +145,22 @@ class RentalOrderActions
             ActivityLog::create(['user_id' => $user->id, 'action' => 'rental_'.$action, 'description' => 'Pesanan sewa alat #'.$id.': '.$message, 'ip_address' => $request->ip()]);
             return $order;
         });
-        $message = $action === 'verify' ? 'Pembayaran dikonfirmasi. Lanjutkan proses pesanan melalui Permintaan dan Pengajuan.' : 'Perubahan sewa alat tersimpan.';
-        return ($request->expectsJson() || $request->is('api/*')) ? response()->json(['success' => true, 'message' => $message, 'status' => $order->status]) : back()->with('success', $message);
+        $message = match ($action) {
+            'verify' => 'Pembayaran dikonfirmasi. Lanjutkan proses pesanan melalui Permintaan dan Pengajuan.',
+            'admin_cancel' => $hadVerifiedManualPayment
+                ? 'Pesanan dibatalkan, stok alat dikembalikan, dan dana lunas otomatis masuk antrean Pengembalian Dana.'
+                : 'Pesanan dibatalkan dan stok alat telah dikembalikan.',
+            default => 'Perubahan sewa alat tersimpan.',
+        };
+        return ($request->expectsJson() || $request->is('api/*'))
+            ? response()->json([
+                'success' => true,
+                'message' => $message,
+                'status' => $order->status,
+                'refund_pending' => $hadVerifiedManualPayment,
+                'refund_url' => $hadVerifiedManualPayment ? route('admin.refunds.index') : null,
+            ])
+            : back()->with('success', $message);
     }
 
     public function requestCancellation(Request $request, int $id)

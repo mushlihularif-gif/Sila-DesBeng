@@ -531,6 +531,13 @@
                                                 </div>
                                             @endif
                                         @endif
+
+                                        @if(in_array($request->status, ['confirmed', 'approved', 'being_prepared', 'process']))
+                                            <hr class="my-1 opacity-25">
+                                            <button type="button" class="btn btn-outline-danger rounded-pill py-2" onclick="showAdminCancelModal({{ $request->id }}, '{{ $type }}')">
+                                                <i class="bx bx-x-circle me-2"></i>Batalkan Pesanan (Admin)
+                                            </button>
+                                        @endif
                                     </div>
                                 @endif
                             @elseif($request->status === 'rejected')
@@ -578,6 +585,48 @@
                 </div>
             </form>
         </div>
+    </div>
+</div>
+
+<!-- Admin Force-Cancel Modal (Pesanan Terlanjur Diterima) -->
+<div class="modal fade" id="adminCancelModal" tabindex="-1" aria-labelledby="adminCancelModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <form id="adminCancelForm" method="POST" class="modal-content rounded-4 border-0 shadow-lg">
+            @csrf
+            <div class="modal-header border-bottom py-3 px-4">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="avatar avatar-sm bg-label-danger text-danger rounded-3 d-inline-flex align-items-center justify-content-center" style="width: 34px; height: 34px;">
+                        <i class="bx bx-x-circle fs-5"></i>
+                    </span>
+                    <div>
+                        <h5 class="modal-title fw-bold mb-0 fs-6" id="adminCancelModalLabel">Batalkan Pesanan (Admin)</h5>
+                        <small class="text-muted">Untuk pesanan terlanjur diterima namun batal dipenuhi</small>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+            </div>
+            <div class="modal-body p-4">
+                <input type="hidden" name="id" id="adminCancelId">
+                <input type="hidden" name="type" id="adminCancelType">
+                <div class="alert alert-warning border-0 rounded-3 small mb-3 d-flex align-items-start gap-2">
+                    <i class="bx bx-info-circle fs-5 flex-shrink-0 mt-1"></i>
+                    <div>
+                        Stok/unit akan <strong>otomatis dikembalikan</strong>. Jika pembayaran warga sudah diverifikasi lunas, pendapatan otomatis dicabut dan pesanan langsung masuk ke menu <strong>Pengembalian Dana</strong> agar Anda dapat mengunggah bukti transfer balik.
+                    </div>
+                </div>
+                <div class="mb-0">
+                    <label for="adminCancelReason" class="form-label fw-semibold small text-dark">Alasan Pembatalan <span class="text-danger">*</span></label>
+                    <textarea name="reason" id="adminCancelReason" class="form-control bg-light border py-2" rows="3" minlength="5" maxlength="500" placeholder="Contoh: Maaf, barang/unit sudah terlanjur disewa secara manual offline — dana akan dikembalikan penuh." required></textarea>
+                    <small class="text-muted">Minimal 5 karakter. Alasan ini akan dikirim langsung sebagai notifikasi ke warga.</small>
+                </div>
+            </div>
+            <div class="modal-footer border-top py-3 px-4 d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Tutup</button>
+                <button type="submit" class="btn btn-danger rounded-pill px-4">
+                    <i class="bx bx-x-circle me-1"></i>Ya, Batalkan Pesanan
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 
@@ -860,6 +909,98 @@ document.getElementById('rejectForm').addEventListener('submit', function(e) {
     .catch(error => {
         console.error('Error:', error);
         Swal.fire('Gagal', error.message, 'error');
+    });
+});
+
+function showAdminCancelModal(id, type) {
+    document.getElementById('adminCancelId').value = id;
+    document.getElementById('adminCancelType').value = type;
+    const reasonEl = document.getElementById('adminCancelReason');
+    if (reasonEl) reasonEl.value = '';
+    const modalEl = document.getElementById('adminCancelModal');
+    (bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl)).show();
+}
+
+document.getElementById('adminCancelForm')?.addEventListener('submit', function(e) {
+    e.preventDefault();
+    const formData = new FormData(this);
+    const id = formData.get('id');
+    const type = formData.get('type');
+    const reason = (formData.get('reason') || '').toString().trim();
+
+    if (reason.length < 5) {
+        Swal.fire('Alasan Terlalu Singkat', 'Tuliskan alasan pembatalan minimal 5 karakter.', 'warning');
+        return;
+    }
+
+    const url = `{{ route('admin.aktivitas.permintaan-pengajuan.admin-cancel', ['id' => ':id', 'type' => ':type']) }}`
+        .replace(':id', id)
+        .replace(':type', type);
+
+    Swal.fire({
+        title: 'Membatalkan Pesanan...',
+        allowOutsideClick: false,
+        didOpen: () => { Swal.showLoading(); }
+    });
+
+    fetch(url, {
+        method: 'POST',
+        headers: {
+            'X-CSRF-TOKEN': '{{ csrf_token() }}',
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: JSON.stringify({ reason })
+    })
+    .then(async response => {
+        const isJson = response.headers.get('content-type')?.includes('application/json');
+        const data = isJson ? await response.json() : null;
+        if (!response.ok) {
+            let errMsg = (data && data.message) || response.statusText || 'Terjadi kesalahan sistem';
+            if (data && data.errors) {
+                const keys = Object.keys(data.errors);
+                if (keys.length > 0 && Array.isArray(data.errors[keys[0]])) {
+                    errMsg = data.errors[keys[0]][0];
+                }
+            }
+            throw new Error(errMsg);
+        }
+        return data;
+    })
+    .then(data => {
+        const modalEl = document.getElementById('adminCancelModal');
+        bootstrap.Modal.getInstance(modalEl)?.hide();
+
+        if (data.refund_pending && data.refund_url) {
+            Swal.fire({
+                title: 'Pesanan Dibatalkan',
+                text: data.message,
+                icon: 'success',
+                showCancelButton: true,
+                confirmButtonText: 'Buka Pengembalian Dana',
+                cancelButtonText: 'Tetap di Halaman Ini',
+                confirmButtonColor: '#696cff'
+            }).then((res) => {
+                if (res.isConfirmed) {
+                    window.location.href = data.refund_url;
+                } else {
+                    location.reload();
+                }
+            });
+        } else {
+            Swal.fire({
+                title: 'Pesanan Dibatalkan',
+                text: data.message || 'Pesanan berhasil dibatalkan.',
+                icon: 'success',
+                timer: 1800,
+                showConfirmButton: false
+            }).then(() => location.reload());
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        Swal.fire('Gagal Membatalkan', error.message, 'error');
     });
 });
 

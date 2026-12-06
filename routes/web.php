@@ -730,6 +730,7 @@ Route::prefix('admin')->middleware('role:admin')->group(function () {
         Route::get('/permintaan-pengajuan/{id}/{type}', [\App\Http\Controllers\Admin\RequestController::class, 'show'])->name('admin.aktivitas.permintaan-pengajuan.show');
         Route::post('/permintaan-pengajuan/{id}/{type}/approve', [\App\Http\Controllers\Admin\RequestController::class, 'approve'])->name('admin.aktivitas.permintaan-pengajuan.approve');
         Route::post('/permintaan-pengajuan/{id}/{type}/reject', [\App\Http\Controllers\Admin\RequestController::class, 'reject'])->name('admin.aktivitas.permintaan-pengajuan.reject');
+        Route::post('/permintaan-pengajuan/{id}/{type}/admin-cancel', [\App\Http\Controllers\Admin\RequestController::class, 'cancelByAdmin'])->name('admin.aktivitas.permintaan-pengajuan.admin-cancel');
         
         // Route Manajemen Status Pesanan
         Route::post('/permintaan-pengajuan/{type}/{id}/update-status', [\App\Http\Controllers\Admin\RequestController::class, 'updateStatus'])->name('admin.aktivitas.update-status');

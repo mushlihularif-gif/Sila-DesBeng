@@ -617,6 +617,110 @@ class RequestController extends Controller
         });
     }
 
+    /**
+     * Pembatalan langsung oleh Admin/Pengelola untuk pesanan yang sudah terlanjur
+     * diterima/dipersiapkan (sebelum dikirim atau diserahkan), misal karena stok
+     * terlanjur terpakai secara offline/manual.
+     */
+    public function cancelByAdmin(Request $request, $id, $type)
+    {
+        if ($type === 'rental') {
+            return app(\App\Services\RentalOrderActions::class)->admin($request, (int) $id, 'admin_cancel');
+        }
+        if ($type === 'gas') {
+            return app(\App\Services\GasOrderActions::class)->admin($request, (int) $id, 'admin_cancel');
+        }
+
+        $this->pastikanBolehMenangani($type, $id);
+
+        $request->validate([
+            'reason' => 'required|string|min:5|max:500',
+        ], [
+            'reason.required' => 'Alasan pembatalan wajib diisi agar jelas bagi pemesan.',
+            'reason.min' => 'Alasan pembatalan minimal 5 karakter.',
+        ]);
+
+        return DB::transaction(function () use ($request, $id, $type) {
+            [$modelClass] = self::WILAYAH_PER_TIPE[$type];
+            $locked = $modelClass::lockForUpdate()->findOrFail($id);
+
+            abort_if($locked->cancellation_status === 'pending', 409, 'Pemesan sudah mengajukan pembatalan. Gunakan tombol Setujui Pembatalan.');
+            abort_unless(
+                in_array($locked->status, ['confirmed', 'approved', 'being_prepared', 'process'], true),
+                409,
+                'Pembatalan oleh admin hanya dapat dilakukan pada pesanan yang sudah diterima namun belum dikirim atau diserahkan.'
+            );
+
+            $hadVerifiedManualPayment = \App\Models\WalletTransaction::where('reference_type', $type)
+                ->where('reference_id', $locked->id)
+                ->where('status', 'verified')
+                ->where('source', 'manual')
+                ->exists();
+
+            // Kembalikan ketersediaan aset / stok unit & bebaskan supir jika ditugaskan
+            if ($type === 'mobil' && $locked->mobil) {
+                $locked->mobil->update(['status' => 'tersedia']);
+            } elseif ($type === 'fasilitas' && $locked->fasilitas) {
+                $locked->fasilitas->increment('stok', max(1, (int) ($locked->quantity ?? 1)));
+                $locked->fasilitas->update(['status' => 'tersedia']);
+            }
+
+            if (in_array($type, ['mobil', 'fasilitas'], true) && $locked->assigned_supir_id) {
+                \App\Services\ServiceAssignment::release($locked);
+            }
+
+            $locked->update([
+                'status' => 'cancelled',
+                'admin_notes' => 'Dibatalkan pengelola: '.$request->reason,
+                'cancellation_reason' => 'Dibatalkan pengelola: '.$request->reason,
+                'admin_cancellation_response' => $request->reason,
+                'cancellation_status' => null,
+            ]);
+
+            \App\Models\WalletTransaction::batalkanDanRefund(
+                $type,
+                $locked->id,
+                'Dibatalkan pengelola: '.$request->reason
+            );
+
+            $orderCode = $locked->order_number ?? ('#'.$locked->id);
+            Notification::create([
+                'title' => 'Pesanan Dibatalkan Pengelola',
+                'message' => 'Pesanan '.$orderCode.' dibatalkan oleh pengelola desa dengan alasan: '.$request->reason
+                    .($hadVerifiedManualPayment ? '. Pembayaran Anda otomatis masuk antrean pengembalian dana.' : '.'),
+                'type' => 'status_berubah',
+                'user_id' => $locked->user_id,
+                'link' => \App\Services\NotificationService::orderLink($locked, $type),
+                'admin_id' => auth()->id(),
+                'is_read' => false,
+            ]);
+
+            ActivityLog::create([
+                'action' => 'admin_cancel_request',
+                'description' => "Admin cancelled confirmed {$type} request #{$id}. Reason: {$request->reason}",
+                'user_id' => auth()->id(),
+                'ip_address' => $request->ip(),
+            ]);
+
+            $message = $hadVerifiedManualPayment
+                ? 'Pesanan dibatalkan, ketersediaan unit dikembalikan, dan dana lunas otomatis masuk antrean Pengembalian Dana.'
+                : 'Pesanan dibatalkan dan ketersediaan unit telah dikembalikan.';
+
+            if ($request->wantsJson() || $request->ajax()) {
+                return response()->json([
+                    'success' => true,
+                    'message' => $message,
+                    'status' => 'cancelled',
+                    'refund_pending' => $hadVerifiedManualPayment,
+                    'refund_url' => $hadVerifiedManualPayment ? route('admin.refunds.index') : null,
+                ]);
+            }
+
+            session()->flash('warning', $message);
+            return redirect()->back();
+        });
+    }
+
     public function updateStatus(Request $request, $type, $id)
     {
         if ($type === 'rental') {

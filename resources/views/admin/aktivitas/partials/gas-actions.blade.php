@@ -17,6 +17,9 @@
             @else
                 <button class="btn btn-primary" onclick="updateStatus('arrived')">Gas Siap Diambil</button>
             @endif
+            <button type="button" class="btn btn-outline-danger mt-1" onclick="showAdminCancelModal({{ $request->id }}, 'gas')">
+                <i class="bx bx-x-circle me-1"></i>Batalkan Pesanan (Admin)
+            </button>
         @elseif($request->status === 'in_delivery')
             <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#uploadProofModal">Gas Sudah Tiba — Unggah Bukti</button>
         @elseif($request->status === 'arrived')

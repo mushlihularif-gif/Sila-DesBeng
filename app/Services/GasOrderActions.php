@@ -13,7 +13,14 @@ class GasOrderActions
         $user = $request->user();
         abort_unless($user && $user->isAdmin() && $user->region_id && $user->hasUnitPermission('gas'), 403);
         if (in_array($action, ['reject', 'reject-payment'], true)) $request->validate(['reason' => 'required|string|max:500']);
-        $order = DB::transaction(function () use ($request, $id, $action, $user) {
+        if ($action === 'admin_cancel') {
+            $request->validate(['reason' => 'required|string|min:5|max:500'], [
+                'reason.required' => 'Alasan pembatalan wajib diisi agar jelas bagi pemesan.',
+                'reason.min' => 'Alasan pembatalan minimal 5 karakter.',
+            ]);
+        }
+        $hadVerifiedManualPayment = false;
+        $order = DB::transaction(function () use ($request, $id, $action, $user, &$hadVerifiedManualPayment) {
             $order = GasOrder::whereHas('gas', fn ($q) => $q->where('region_id', $user->region_id))->lockForUpdate()->findOrFail($id);
             abort_if(in_array($order->status, ['completed', 'cancelled', 'rejected'], true), 409, 'Pesanan sudah selesai atau dibatalkan.');
             abort_if($order->cancellation_status === 'pending', 409, 'Tangani permintaan pembatalan terlebih dahulu.');
@@ -70,6 +77,20 @@ class GasOrderActions
                     WalletTransaction::batalkanDanRefund('gas', $id, 'Pesanan ditolak: '.$request->reason);
                     $message = 'Pesanan gas ditolak: '.$request->reason.'. Jika sudah membayar manual, hubungi pengelola untuk pengembalian dana.';
                     break;
+                case 'admin_cancel':
+                    abort_unless(in_array($order->status, ['confirmed', 'approved', 'being_prepared'], true), 409, 'Pembatalan oleh admin hanya dapat dilakukan sebelum gas dikirim/diserahkan.');
+                    $hadVerifiedManualPayment = $ledger->contains(fn ($entry) => $entry->status === 'verified' && $entry->source === 'manual');
+                    $gas = Gas::lockForUpdate()->find($order->gas_id);
+                    if ($gas) {
+                        $gas->increment('stok', max(1, (int) $order->quantity));
+                    }
+                    $order->status = 'cancelled';
+                    $order->rejection_reason = 'Dibatalkan pengelola: '.$request->reason;
+                    $order->admin_cancellation_response = $request->reason;
+                    $order->cancellation_status = null;
+                    WalletTransaction::batalkanDanRefund('gas', $id, 'Dibatalkan pengelola: '.$request->reason);
+                    $message = 'Pesanan gas dibatalkan pengelola: '.$request->reason.($hadVerifiedManualPayment ? '. Pembayaran Anda dicatat dalam antrean pengembalian dana oleh pengelola desa.' : '.');
+                    break;
                 case 'approved':
                 case 'confirmed':
                     abort_unless($order->status === 'pending', 409, 'Pesanan sudah diproses sebelumnya.');
@@ -106,8 +127,22 @@ class GasOrderActions
             ActivityLog::create(['user_id' => $user->id, 'action' => 'gas_'.$action, 'description' => 'Pesanan gas #'.$id.': '.$message, 'ip_address' => $request->ip()]);
             return $order;
         });
-        $message = $action === 'verify' ? 'Pembayaran dikonfirmasi. Lanjutkan proses pesanan melalui Permintaan dan Pengajuan.' : 'Perubahan pesanan gas tersimpan.';
-        return $request->expectsJson() ? response()->json(['success' => true, 'message' => $message, 'status' => $order->status]) : back()->with('success', $message);
+        $message = match ($action) {
+            'verify' => 'Pembayaran dikonfirmasi. Lanjutkan proses pesanan melalui Permintaan dan Pengajuan.',
+            'admin_cancel' => $hadVerifiedManualPayment
+                ? 'Pesanan dibatalkan, stok dikembalikan, dan dana lunas otomatis masuk antrean Pengembalian Dana.'
+                : 'Pesanan dibatalkan dan stok gas telah dikembalikan.',
+            default => 'Perubahan pesanan gas tersimpan.',
+        };
+        return $request->expectsJson()
+            ? response()->json([
+                'success' => true,
+                'message' => $message,
+                'status' => $order->status,
+                'refund_pending' => $hadVerifiedManualPayment,
+                'refund_url' => $hadVerifiedManualPayment ? route('admin.refunds.index') : null,
+            ])
+            : back()->with('success', $message);
     }
 
     public function requestCancellation(Request $request, int $id)
