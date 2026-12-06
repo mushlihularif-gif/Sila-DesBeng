@@ -496,6 +496,7 @@ class ReportController extends Controller
         $data = $request->validate([
             'entry_type' => 'nullable|in:income,expense',
             'category' => 'required|in:'.$allowedCategories,
+            'custom_category' => 'nullable|string|max:80',
             'name' => 'required|string|max:255',
             'description' => $entryType === ManualReport::TYPE_EXPENSE ? 'required|string|min:5|max:2000' : 'nullable|string|max:2000',
             'amount' => 'required|numeric|min:0|max:9999999999.99',
@@ -514,6 +515,12 @@ class ReportController extends Controller
                 : ManualReport::TYPE_INCOME;
         } else {
             unset($data['entry_type']);
+        }
+        if (ManualReport::hasCustomCategoryColumn()) {
+            $customCat = trim((string) ($data['custom_category'] ?? ''));
+            $data['custom_category'] = ($data['category'] === 'lainnya' && $customCat !== '') ? $customCat : null;
+        } else {
+            unset($data['custom_category']);
         }
         unset($data['proof_image']);
         $path = null;

@@ -5,17 +5,26 @@
 @section('content')
 <style>
     .inc-hero-card {
-        border-radius: 16px;
-        background: linear-gradient(135deg, #4f46e5 0%, #696cff 58%, #818cf8 100%);
+        border-radius: 18px;
+        background: linear-gradient(135deg, #4338ca 0%, #5b5ef7 56%, #7c83ff 100%);
         color: #fff;
         position: relative;
         overflow: hidden;
     }
+    .inc-hero-amount {
+        font-size: clamp(1.55rem, 3.1vw, 2.2rem);
+        letter-spacing: -0.6px;
+        line-height: 1.15;
+    }
     .inc-hero-subcard {
         background: rgba(255, 255, 255, 0.14);
         border: 1px solid rgba(255, 255, 255, 0.22);
-        border-radius: 12px;
-        backdrop-filter: blur(4px);
+        border-radius: 14px;
+        backdrop-filter: blur(6px);
+        transition: background 0.18s ease;
+    }
+    .inc-hero-subcard:hover {
+        background: rgba(255, 255, 255, 0.19);
     }
     .inc-unit-card {
         border-radius: 14px;
@@ -25,7 +34,7 @@
     }
     .inc-unit-card:hover {
         transform: translateY(-2px);
-        box-shadow: 0 6px 18px rgba(67, 89, 113, 0.08) !important;
+        box-shadow: 0 8px 20px rgba(67, 89, 113, 0.08) !important;
     }
     .inc-detail-row {
         border: 1px solid #eef1f6;
@@ -56,66 +65,151 @@
         background: #f5f6fa;
     }
     .inc-filter-pill.active-all {
-        background: #696cff;
-        border-color: #696cff;
+        background: #5b5ef7;
+        border-color: #5b5ef7;
         color: #fff;
     }
     .inc-filter-pill.active-income {
-        background: #28c76f;
-        border-color: #28c76f;
+        background: #10b981;
+        border-color: #10b981;
         color: #fff;
     }
     .inc-filter-pill.active-expense {
-        background: #ff3e1d;
-        border-color: #ff3e1d;
+        background: #ef4444;
+        border-color: #ef4444;
         color: #fff;
     }
+
+    /* Segmented Mode Switcher inside Modal */
+    .inc-segment-track {
+        background: #f1f5f9;
+        border-radius: 14px;
+        padding: 4px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+    }
     .inc-mode-btn {
-        border: 1.5px solid #e2e8f0;
-        background: #fff;
-        color: #566a7f;
-        border-radius: 12px;
-        padding: 0.65rem 1rem;
+        border: 1.5px solid transparent;
+        background: transparent;
+        color: #64748b;
+        border-radius: 10px;
+        padding: 0.55rem 0.75rem;
+        font-size: 0.85rem;
         font-weight: 600;
         transition: all 0.18s ease;
     }
+    .inc-mode-btn:hover {
+        color: #334155;
+    }
     .inc-mode-btn.active-income {
-        border-color: #28c76f;
-        background: rgba(40, 199, 111, 0.1);
-        color: #1e9e56;
+        background: #ffffff;
+        border-color: #10b981;
+        color: #059669;
+        box-shadow: 0 2px 8px rgba(16, 185, 129, 0.16);
     }
     .inc-mode-btn.active-expense {
-        border-color: #ff3e1d;
-        background: rgba(255, 62, 29, 0.08);
-        color: #d92d14;
+        background: #ffffff;
+        border-color: #ef4444;
+        color: #dc2626;
+        box-shadow: 0 2px 8px rgba(239, 68, 68, 0.16);
     }
-    .upload-zone {
-        border: 2px dashed #d5dce6;
-        border-radius: 12px;
+
+    /* Bulletproof Modal Flex Scrolling (Never Clips Footer on Laptop or Mobile) */
+    #manualTransactionModal .modal-dialog {
+        max-height: calc(100dvh - 1.75rem);
+    }
+    #manualTransactionModal .modal-content {
+        max-height: calc(100dvh - 1.75rem);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+    }
+    #manualTransactionModal .modal-header,
+    #manualTransactionModal .modal-footer {
+        flex-shrink: 0;
+        background: #fff;
+    }
+    #manualTransactionModal .modal-body {
+        flex: 1 1 auto;
+        overflow-y: auto;
+        min-height: 0;
+        -webkit-overflow-scrolling: touch;
+    }
+    .inc-modal-section-title {
+        font-size: 0.72rem;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #64748b;
+    }
+    .inc-total-box {
+        border-radius: 14px;
+        padding: 0.9rem 1rem;
         transition: all 0.2s ease;
+    }
+    .inc-total-box.is-income {
+        background: #ecfdf5;
+        border: 1px solid #a7f3d0;
+    }
+    .inc-total-box.is-expense {
+        background: #fef2f2;
+        border: 1px solid #fecaca;
+    }
+    .upload-zone-slim {
+        border: 1.5px dashed #cbd5e1;
+        border-radius: 12px;
+        background: #fff;
+        padding: 0.7rem 0.9rem;
+        transition: all 0.18s ease;
         cursor: pointer;
     }
-    .upload-zone:hover {
-        border-color: #696cff;
-        background-color: rgba(105, 108, 255, 0.04) !important;
+    .upload-zone-slim:hover {
+        border-color: #5b5ef7;
+        background: #f8faff;
     }
+
+    /* Clean ApexCharts Custom Tooltip */
     .apexcharts-tooltip {
         background: #ffffff !important;
-        border: 1px solid #e0e0e0 !important;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.1) !important;
-        border-radius: 8px !important;
+        border: 1px solid #e2e8f0 !important;
+        box-shadow: 0 10px 25px rgba(15, 23, 42, 0.12) !important;
+        border-radius: 12px !important;
         pointer-events: none !important;
     }
-    .apexcharts-tooltip * {
-        color: #333333 !important;
-        font-family: inherit !important;
+    .inc-chart-tooltip {
+        padding: 10px 13px;
+        min-width: 195px;
+        font-family: inherit;
     }
-    .apexcharts-tooltip-title {
-        background: #f8f9fa !important;
-        border-bottom: 1px solid #eceef1 !important;
-        font-weight: bold !important;
-        padding: 6px 10px !important;
+    .inc-chart-tooltip-title {
+        font-weight: 700;
+        font-size: 0.8rem;
+        color: #1e293b;
+        margin-bottom: 6px;
+        padding-bottom: 5px;
+        border-bottom: 1px solid #f1f5f9;
     }
+    .inc-chart-tooltip-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+        font-size: 0.78rem;
+        margin-bottom: 3px;
+    }
+    .inc-chart-tooltip-net {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 14px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        margin-top: 6px;
+        padding-top: 5px;
+        border-top: 1px dashed #e2e8f0;
+    }
+
     @media (max-width: 991.98px) {
         #manualTransactionModal .border-end-lg {
             border-right: none !important;
@@ -125,6 +219,40 @@
     @media (min-width: 992px) {
         #manualTransactionModal .border-end-lg {
             border-right: 1px solid #eceef1;
+        }
+    }
+    @media (max-width: 575.98px) {
+        #manualTransactionModal .modal-dialog {
+            margin: 0.5rem;
+            max-height: calc(100dvh - 1rem);
+        }
+        #manualTransactionModal .modal-content {
+            max-height: calc(100dvh - 1rem);
+        }
+        #manualTransactionModal .modal-footer {
+            gap: 0.5rem;
+        }
+        #manualTransactionModal .modal-footer .btn {
+            flex: 1 1 0;
+            justify-content: center;
+            padding-left: 0.75rem !important;
+            padding-right: 0.75rem !important;
+        }
+        .inc-header-actions {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr;
+            width: 100%;
+            gap: 0.5rem !important;
+        }
+        .inc-header-actions .dropdown,
+        .inc-header-actions .dropdown > button,
+        .inc-header-actions > a,
+        .inc-header-actions > button {
+            width: 100%;
+            justify-content: center;
+        }
+        .inc-header-actions .inc-action-full {
+            grid-column: 1 / -1;
         }
     }
 </style>
@@ -151,6 +279,7 @@
 
     $availableYearsList = is_array($availableYears) ? $availableYears : $availableYears->all();
     $hasPrevYearData = in_array((int) ($year - 1), array_map('intval', $availableYearsList), true);
+    $hasAnyYearlyChartData = collect($monthlyIncome)->sum() > 0 || collect($monthlyExpense)->sum() > 0;
 @endphp
 
 <div class="container-xxl flex-grow-1 container-p-y">
@@ -163,9 +292,9 @@
             <p class="text-muted small mb-0">Buku kas layanan desa: pemasukan terverifikasi, pengeluaran operasional, dan kas bersih tahun {{ $year }}.</p>
         </div>
 
-        <div class="d-flex flex-wrap gap-2 align-items-center w-100 w-lg-auto justify-content-start justify-content-lg-end no-print">
+        <div class="d-flex flex-wrap gap-2 align-items-center justify-content-start justify-content-lg-end inc-header-actions no-print">
             <!-- Tahun Dropdown -->
-            <div class="dropdown">
+            <div class="dropdown inc-action-full">
                 <button class="btn btn-white border shadow-sm rounded-pill px-3 d-inline-flex align-items-center gap-1" type="button" data-bs-toggle="dropdown">
                     <i class="bx bx-calendar text-primary"></i>
                     <span>Tahun {{ $year }}</span>
@@ -185,11 +314,11 @@
             @if($totalActive > 0 && $canWriteManual)
             <button type="button" class="btn btn-success shadow-sm rounded-pill px-3 d-inline-flex align-items-center gap-1" onclick="openManualModal('income')">
                 <i class="bx bx-plus"></i>
-                <span>Catat Pemasukan</span>
+                <span>Pemasukan</span>
             </button>
             <button type="button" class="btn btn-danger shadow-sm rounded-pill px-3 d-inline-flex align-items-center gap-1" onclick="openManualModal('expense')">
                 <i class="bx bx-minus"></i>
-                <span>Catat Pengeluaran</span>
+                <span>Pengeluaran</span>
             </button>
             @endif
 
@@ -208,11 +337,11 @@
     <!-- Concise Info Note -->
     <div class="card bg-label-primary border-0 shadow-none rounded-4 mb-3">
         <div class="card-body py-3 px-3 px-md-4 d-flex align-items-start gap-3">
-            <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style="width: 38px; height: 38px;">
+            <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style="width: 36px; height: 36px;">
                 <i class="bx bx-info-circle fs-5"></i>
             </div>
-            <div class="small text-primary" style="line-height: 1.55; opacity: 0.94;">
-                <strong>Catatan Perhitungan Buku Kas:</strong> <strong>Kas Bersih</strong> dihitung dari <strong>Total Pemasukan</strong> (pembayaran pesanan terverifikasi + pemasukan manual) dikurangi <strong>Total Pengeluaran Operasional</strong> (belanja stok, perawatan, servis, dll.). Pesanan lunas yang dibatalkan otomatis dicabut dari pemasukan dan dikelola di menu <a href="{{ route('admin.refunds.index') }}" class="fw-bold text-decoration-underline">Pengembalian Dana</a>.
+            <div class="small text-primary" style="line-height: 1.55; opacity: 0.95;">
+                <strong>Rumus Buku Kas:</strong> <strong>Kas Bersih</strong> = <strong>Total Pemasukan</strong> (pembayaran terverifikasi + pemasukan manual) &minus; <strong>Total Pengeluaran Operasional</strong> (belanja stok, servis, biaya harian). Pesanan lunas yang dibatalkan otomatis dicabut dari pemasukan dan diproses di menu <a href="{{ route('admin.refunds.index') }}" class="fw-bold text-decoration-underline">Pengembalian Dana</a>.
             </div>
         </div>
     </div>
@@ -222,7 +351,7 @@
     <div class="card bg-label-warning border-0 shadow-none rounded-4 mb-4 no-print">
         <div class="card-body py-3 px-3 px-md-4 d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
             <div class="d-flex align-items-start gap-3">
-                <div class="bg-warning text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style="width: 38px; height: 38px;">
+                <div class="bg-warning text-white rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 shadow-sm" style="width: 36px; height: 36px;">
                     <i class="bx bx-undo fs-5"></i>
                 </div>
                 <div class="small text-dark" style="line-height: 1.5;">
@@ -231,7 +360,7 @@
                 </div>
             </div>
             <a href="{{ route('admin.refunds.index') }}" class="btn btn-warning btn-sm rounded-pill px-3 fw-semibold text-white flex-shrink-0">
-                <i class="bx bx-right-arrow-alt me-1"></i>Kelola Pengembalian Dana
+                <i class="bx bx-right-arrow-alt me-1"></i>Kelola Pengembalian
             </a>
         </div>
     </div>
@@ -256,13 +385,13 @@
 
     <!-- Hero Buku Kas (Kas Bersih + Pemasukan + Pengeluaran) -->
     <div class="card inc-hero-card border-0 shadow-sm mb-4 mt-2">
-        <div class="position-absolute rounded-circle" style="width: 260px; height: 260px; right: -70px; top: -100px; background: rgba(255,255,255,0.1); pointer-events: none;"></div>
-        <div class="position-absolute rounded-circle" style="width: 180px; height: 180px; right: 70px; bottom: -90px; background: rgba(255,255,255,0.08); pointer-events: none;"></div>
+        <div class="position-absolute rounded-circle" style="width: 260px; height: 260px; right: -70px; top: -100px; background: rgba(255,255,255,0.09); pointer-events: none;"></div>
+        <div class="position-absolute rounded-circle" style="width: 180px; height: 180px; right: 70px; bottom: -90px; background: rgba(255,255,255,0.07); pointer-events: none;"></div>
         <div class="card-body p-3 p-md-4 position-relative">
             <div class="row align-items-center g-3 mb-3">
                 <div class="col-12 col-md-8">
                     <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                        <span class="badge rounded-pill px-3 py-1" style="background: rgba(255,255,255,0.22); font-size: 0.75rem;">
+                        <span class="badge rounded-pill px-3 py-1" style="background: rgba(255,255,255,0.22); font-size: 0.74rem;">
                             <i class="bx bx-wallet me-1"></i>Kas Bersih Layanan Tahun {{ $year }}
                         </span>
                         @if($kasBersih < 0)
@@ -281,11 +410,11 @@
                             @endif
                         @endif
                     </div>
-                    <h2 class="fw-bold text-white mb-1" style="letter-spacing: -0.5px;">
+                    <h2 class="fw-bold text-white inc-hero-amount mb-1">
                         {{ $kasBersihSign }}Rp <span class="count-up-rupiah" data-value="{{ $kasBersihAbs }}">{{ number_format($kasBersihAbs, 0, ',', '.') }}</span>
                     </h2>
                     <small style="opacity: 0.88;">
-                        Selisih Total Pemasukan ({{ $totalTrxYear }} transaksi) dikurangi Total Pengeluaran Operasional ({{ $expenseCount }} catatan)
+                        Selisih Total Pemasukan ({{ $totalTrxYear }} transaksi) &minus; Total Pengeluaran Operasional ({{ $expenseCount }} catatan)
                     </small>
                 </div>
                 <div class="col-12 col-md-4 text-start text-md-end no-print">
@@ -304,26 +433,26 @@
             <div class="row g-2 g-md-3">
                 <div class="col-12 col-sm-6">
                     <div class="inc-hero-subcard p-3 h-100 d-flex align-items-center justify-content-between gap-2">
-                        <div>
-                            <div class="small fw-semibold text-uppercase mb-1" style="font-size: 0.68rem; opacity: 0.85;">
+                        <div class="min-w-0">
+                            <div class="small fw-semibold text-uppercase mb-1" style="font-size: 0.68rem; opacity: 0.86;">
                                 <i class="bx bx-down-arrow-circle me-1"></i>Total Pemasukan
                             </div>
                             <h5 class="fw-bold text-white mb-0">
                                 +Rp <span class="count-up-rupiah" data-value="{{ $totalPendapatan }}">{{ number_format($totalPendapatan, 0, ',', '.') }}</span>
                             </h5>
                             <small style="font-size: 0.73rem; opacity: 0.85;">
-                                {{ $totalActive }} unit aktif &amp; {{ $incomeManualCount }} pemasukan manual ({{ $totalTrxYear }} trx)
+                                {{ $totalActive }} unit aktif &amp; {{ $incomeManualCount }} manual ({{ $totalTrxYear }} trx)
                             </small>
                         </div>
-                        <span class="badge rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 38px; height: 38px; background: rgba(40, 199, 111, 0.28); color: #d1fae5;">
+                        <span class="badge rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 38px; height: 38px; background: rgba(16, 185, 129, 0.32); color: #d1fae5;">
                             <i class="bx bx-trending-up fs-5"></i>
                         </span>
                     </div>
                 </div>
                 <div class="col-12 col-sm-6">
                     <div class="inc-hero-subcard p-3 h-100 d-flex align-items-center justify-content-between gap-2">
-                        <div>
-                            <div class="small fw-semibold text-uppercase mb-1" style="font-size: 0.68rem; opacity: 0.85;">
+                        <div class="min-w-0">
+                            <div class="small fw-semibold text-uppercase mb-1" style="font-size: 0.68rem; opacity: 0.86;">
                                 <i class="bx bx-up-arrow-circle me-1"></i>Total Pengeluaran Operasional
                             </div>
                             <h5 class="fw-bold text-white mb-0">
@@ -333,7 +462,7 @@
                                 {{ $expenseCount }} catatan belanja stok, perawatan &amp; operasional
                             </small>
                         </div>
-                        <span class="badge rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 38px; height: 38px; background: rgba(255, 62, 29, 0.28); color: #fee2e2;">
+                        <span class="badge rounded-circle d-flex align-items-center justify-content-center flex-shrink-0" style="width: 38px; height: 38px; background: rgba(239, 68, 68, 0.32); color: #fee2e2;">
                             <i class="bx bx-trending-down fs-5"></i>
                         </span>
                     </div>
@@ -457,19 +586,28 @@
         @endif
     </div>
 
-    <!-- Grafik Tren Arus Kas Bulanan (Pemasukan vs Pengeluaran) -->
+    <!-- Grafik Perbandingan Arus Kas Bulanan (Grouped Bar Chart) -->
     <div class="row mb-4">
         <div class="col-12">
             <div class="card border-0 shadow-sm rounded-4">
-                <div class="card-header bg-white border-bottom py-3 px-3 px-md-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <div class="card-header bg-white border-bottom py-3 px-3 px-md-4 d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2">
                     <div>
-                        <h5 class="fw-bold mb-0 fs-6">Tren Arus Kas Bulanan (Pemasukan vs Pengeluaran)</h5>
-                        <small class="text-muted">Perbandingan pemasukan dan pengeluaran operasional setiap bulan sepanjang tahun {{ $year }}</small>
+                        <h5 class="fw-bold mb-0 fs-6">Grafik Arus Kas Bulanan {{ $year }}</h5>
+                        <small class="text-muted">Perbandingan batang berdampingan: <span class="text-success fw-semibold">Pemasukan</span> vs <span class="text-danger fw-semibold">Pengeluaran</span> tiap bulan</small>
                     </div>
-                    <span class="badge bg-label-primary rounded-pill px-3 py-2">Tahun {{ $year }}</span>
+                    <div class="d-flex flex-wrap align-items-center gap-1 no-print">
+                        <button type="button" class="btn btn-sm rounded-pill px-3 inc-filter-pill active-all" data-chart-mode="both" onclick="switchCashflowChart('both', this)">Gabungan</button>
+                        <button type="button" class="btn btn-sm rounded-pill px-3 inc-filter-pill" data-chart-mode="income" onclick="switchCashflowChart('income', this)">Pemasukan</button>
+                        <button type="button" class="btn btn-sm rounded-pill px-3 inc-filter-pill" data-chart-mode="expense" onclick="switchCashflowChart('expense', this)">Pengeluaran</button>
+                    </div>
                 </div>
                 <div class="card-body p-3 p-md-4">
-                    <div id="kinerjaChart" style="min-height: 310px;"></div>
+                    @if(! $hasAnyYearlyChartData)
+                        <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 bg-light rounded-3 px-3 py-2 mb-2 small text-muted">
+                            <span><i class="bx bx-bar-chart-alt-2 text-primary me-1"></i>Belum ada transaksi tercatat di tahun {{ $year }}. Grafik akan terisi otomatis saat ada pemasukan atau pengeluaran.</span>
+                        </div>
+                    @endif
+                    <div id="kinerjaChart" style="min-height: 300px;"></div>
                 </div>
             </div>
         </div>
@@ -481,8 +619,8 @@
             <div class="card border-0 shadow-sm rounded-4 h-100">
                 <div class="card-header bg-white border-bottom py-3 px-3 px-md-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
                     <div>
-                        <h5 class="fw-bold mb-0 fs-6">Detail Pendapatan per Unit</h5>
-                        <small class="text-muted">Kontribusi pemasukan tiap unit layanan pada bulan terpilih</small>
+                        <h5 class="fw-bold mb-0 fs-6">Detail Pendapatan &amp; Kas Bulanan</h5>
+                        <small class="text-muted">Kontribusi tiap unit dan kas bersih pada bulan terpilih</small>
                     </div>
                     <select id="pendapatan-month" class="form-select form-select-sm bg-light border fw-medium no-print" style="width: auto;">
                         @foreach(['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'] as $index => $month)
@@ -649,7 +787,7 @@
                 <small class="text-muted">Pemasukan offline di luar pesanan aplikasi dan pengeluaran operasional desa tahun {{ $year }}</small>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2 no-print">
-                <div class="d-inline-flex gap-1 me-1" role="group" aria-label="Filter catatan manual">
+                <div class="d-inline-flex flex-wrap gap-1" role="group" aria-label="Filter catatan manual">
                     <button type="button" class="btn btn-sm rounded-pill px-3 inc-filter-pill active-all" data-manual-filter="all" onclick="filterManualRows('all', this)">
                         Semua ({{ $manualReports->count() }})
                     </button>
@@ -661,12 +799,14 @@
                     </button>
                 </div>
                 @if($canWriteManual)
-                <button type="button" class="btn btn-sm btn-success rounded-pill px-3" onclick="openManualModal('income')">
-                    <i class="bx bx-plus me-1"></i>Pemasukan
-                </button>
-                <button type="button" class="btn btn-sm btn-danger rounded-pill px-3" onclick="openManualModal('expense')">
-                    <i class="bx bx-minus me-1"></i>Pengeluaran
-                </button>
+                <div class="d-inline-flex gap-1">
+                    <button type="button" class="btn btn-sm btn-success rounded-pill px-3" onclick="openManualModal('income')">
+                        <i class="bx bx-plus me-1"></i>Pemasukan
+                    </button>
+                    <button type="button" class="btn btn-sm btn-danger rounded-pill px-3" onclick="openManualModal('expense')">
+                        <i class="bx bx-minus me-1"></i>Pengeluaran
+                    </button>
+                </div>
                 @endif
             </div>
         </div>
@@ -678,7 +818,7 @@
                         <i class="bx bx-notepad fs-2 opacity-50"></i>
                     </div>
                     <h6 class="text-dark fw-bold mb-1">Belum Ada Catatan Kas Manual</h6>
-                    <p class="text-muted small mb-3">Catat pemasukan di luar pesanan aplikasi atau pengeluaran operasional desa (beli stok gas, servis mobil, perbaikan alat) lengkap dengan keterangannya.</p>
+                    <p class="text-muted small mb-3">Catat pemasukan di luar pesanan aplikasi atau pengeluaran operasional desa (beli stok gas, servis mobil, konsumsi, dll.) lengkap dengan kategorinya.</p>
                     @if($canWriteManual)
                     <div class="d-flex flex-wrap justify-content-center gap-2 no-print">
                         <button type="button" class="btn btn-sm btn-success rounded-pill px-4" onclick="openManualModal('income')">
@@ -739,7 +879,7 @@
                                             @elseif($report->category == 'gas') <i class="bx bxs-gas-pump text-info"></i>
                                             @elseif($report->category == 'mobil') <i class="bx bx-car text-danger"></i>
                                             @elseif($report->category == 'fasilitas') <i class="bx bx-buildings text-success"></i>
-                                            @else <i class="bx bx-money text-secondary"></i> @endif
+                                            @else <i class="bx bx-tag-alt text-secondary"></i> @endif
                                         </span>
                                         <div>
                                             <div class="fw-semibold text-dark">{{ $report->name }}</div>
@@ -779,6 +919,7 @@
                                                 data-entry-type="{{ $rowType }}"
                                                 data-name="{{ $report->name }}"
                                                 data-category="{{ $report->category }}"
+                                                data-custom-category="{{ $report->custom_category ?? '' }}"
                                                 data-payment-method="{{ $report->payment_method }}"
                                                 data-description="{{ $report->description }}"
                                                 data-amount="{{ $report->amount }}"
@@ -846,6 +987,7 @@
                                         data-entry-type="{{ $rowType }}"
                                         data-name="{{ $report->name }}"
                                         data-category="{{ $report->category }}"
+                                        data-custom-category="{{ $report->custom_category ?? '' }}"
                                         data-payment-method="{{ $report->payment_method }}"
                                         data-description="{{ $report->description }}"
                                         data-amount="{{ $report->amount }}"
@@ -875,163 +1017,182 @@
 </div>
 
 @push('modals')
-<!-- Manual Transaction Modal (Pemasukan & Pengeluaran) -->
+<!-- Redesigned Manual Transaction Modal (Direct Flex Form = Footer Always Pinned & Clickable!) -->
 <div class="modal fade" id="manualTransactionModal" tabindex="-1" aria-hidden="true" data-bs-backdrop="static">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content border-0 shadow-lg rounded-4 overflow-hidden">
-            <div class="modal-header border-bottom py-3 px-4 bg-white">
-                <div class="d-flex align-items-center gap-3">
-                    <div id="modalHeaderIcon" class="avatar bg-label-success text-success rounded-3 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 42px; height: 42px;">
+        <form id="manualTransactionForm" class="modal-content border-0 shadow-lg rounded-4" enctype="multipart/form-data">
+            <!-- Fixed Modal Header -->
+            <div class="modal-header border-bottom py-3 px-3 px-md-4">
+                <div class="d-flex align-items-center gap-3 min-w-0">
+                    <div id="modalHeaderIcon" class="avatar bg-label-success text-success rounded-3 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 40px; height: 40px;">
                         <i class="bx bx-receipt fs-4"></i>
                     </div>
-                    <div>
-                        <h5 class="modal-title fw-bold text-dark mb-0 fs-6" id="modalTitle">Catat Pemasukan Manual</h5>
-                        <small class="text-muted" id="modalSubtitle">Pemasukan tunai/transfer di luar pesanan aplikasi</small>
+                    <div class="min-w-0">
+                        <h5 class="modal-title fw-bold text-dark mb-0 fs-6 text-truncate" id="modalTitle">Catat Pemasukan Manual</h5>
+                        <small class="text-muted d-block text-truncate" id="modalSubtitle">Pemasukan tunai/transfer di luar pesanan aplikasi</small>
                     </div>
                 </div>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Tutup"></button>
+                <button type="button" class="btn-close flex-shrink-0" data-bs-dismiss="modal" aria-label="Tutup"></button>
             </div>
-            <form id="manualTransactionForm" enctype="multipart/form-data">
-                <div class="modal-body p-0">
-                    <input type="hidden" id="transactionId" name="id">
-                    <input type="hidden" id="entry_type" name="entry_type" value="income">
 
-                    <!-- Mode Switcher: Pemasukan vs Pengeluaran -->
-                    <div class="px-3 px-md-4 pt-3 pb-3 bg-light border-bottom">
-                        <label class="form-label fw-bold text-dark text-uppercase small mb-2 d-block" style="font-size: 0.72rem;">Jenis Pencatatan Kas</label>
-                        <div class="row g-2">
-                            <div class="col-6">
-                                <button type="button" id="btnModeIncome" class="btn w-100 inc-mode-btn active-income d-flex align-items-center justify-content-center gap-2" onclick="setManualEntryType('income')">
-                                    <i class="bx bx-down-arrow-circle fs-5"></i>
-                                    <span>Pemasukan (Masuk)</span>
-                                </button>
-                            </div>
-                            <div class="col-6">
-                                <button type="button" id="btnModeExpense" class="btn w-100 inc-mode-btn d-flex align-items-center justify-content-center gap-2" onclick="setManualEntryType('expense')">
-                                    <i class="bx bx-up-arrow-circle fs-5"></i>
-                                    <span>Pengeluaran (Keluar)</span>
-                                </button>
-                            </div>
-                        </div>
+            <!-- Scrollable Modal Body -->
+            <div class="modal-body p-0">
+                <input type="hidden" id="transactionId" name="id">
+                <input type="hidden" id="entry_type" name="entry_type" value="income">
+
+                <!-- Segmented Mode Switcher -->
+                <div class="px-3 px-md-4 py-3 border-bottom bg-white">
+                    <div class="inc-segment-track">
+                        <button type="button" id="btnModeIncome" class="btn inc-mode-btn active-income d-flex align-items-center justify-content-center gap-2" onclick="setManualEntryType('income')">
+                            <i class="bx bx-down-arrow-circle fs-5"></i>
+                            <span>Pemasukan</span>
+                        </button>
+                        <button type="button" id="btnModeExpense" class="btn inc-mode-btn d-flex align-items-center justify-content-center gap-2" onclick="setManualEntryType('expense')">
+                            <i class="bx bx-up-arrow-circle fs-5"></i>
+                            <span>Pengeluaran</span>
+                        </button>
                     </div>
+                </div>
 
-                    <div class="row g-0">
-                        <!-- Panel Kiri: Info Layanan & Keterangan -->
-                        <div class="col-12 col-lg-7 border-end-lg p-3 p-md-4">
-                            <div class="fw-bold text-dark text-uppercase small mb-3 pb-2 border-bottom d-flex align-items-center gap-2">
-                                <i class="bx bx-info-circle text-primary"></i>
-                                <span id="panelLeftTitle">Informasi Transaksi &amp; Keterangan</span>
+                <div class="row g-0">
+                    <!-- Panel Kiri: Informasi Transaksi -->
+                    <div class="col-12 col-lg-7 border-end-lg p-3 p-md-4 bg-white">
+                        <div class="inc-modal-section-title mb-3 d-flex align-items-center gap-1">
+                            <i class="bx bx-detail text-primary fs-6"></i>
+                            <span>Rincian Transaksi</span>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-12 col-sm-5">
+                                <label class="form-label fw-semibold text-dark small mb-1" for="transaction_date">Tanggal <span class="text-danger">*</span></label>
+                                <input type="date" class="form-control" id="transaction_date" name="transaction_date" value="{{ date('Y-m-d') }}" max="{{ date('Y-m-d') }}" required>
+                            </div>
+                            <div class="col-12 col-sm-7">
+                                <label class="form-label fw-semibold text-dark small mb-1" for="category" id="categoryLabel">Kategori Pemasukan <span class="text-danger">*</span></label>
+                                <select class="form-select" id="category" name="category" required onchange="toggleCustomCategoryField(true)">
+                                    <option value="">Pilih Kategori...</option>
+                                    <option value="belanja_stok" data-scope="expense" hidden disabled>Belanja Stok Barang / Gas</option>
+                                    <option value="perawatan" data-scope="expense" hidden disabled>Perawatan &amp; Servis Aset</option>
+                                    <option value="operasional" data-scope="expense" hidden disabled>Biaya Operasional Desa</option>
+                                    @if($isRentalActive || $totalActive === 0)
+                                        <option value="penyewaan" data-scope="both">Penyewaan Alat</option>
+                                    @endif
+                                    @if($isGasActive || $totalActive === 0)
+                                        <option value="gas" data-scope="both">Penjualan Gas LPG</option>
+                                    @endif
+                                    @if($isMobilActive || $totalActive === 0)
+                                        <option value="mobil" data-scope="both">Transportasi</option>
+                                    @endif
+                                    @if($isFasilitasActive || $totalActive === 0)
+                                        <option value="fasilitas" data-scope="both">Fasilitas Umum</option>
+                                    @endif
+                                    <option value="lainnya" data-scope="both" id="categoryLainnyaOpt">Lainnya (Ketik Sendiri...)</option>
+                                </select>
                             </div>
 
-                            <div class="row g-3">
-                                <div class="col-12 col-sm-6">
-                                    <label class="form-label fw-semibold text-dark small mb-1">Tanggal Transaksi <span class="text-danger">*</span></label>
-                                    <input type="date" class="form-control" id="transaction_date" name="transaction_date" value="{{ date('Y-m-d') }}" max="{{ date('Y-m-d') }}" required>
-                                </div>
-                                <div class="col-12 col-sm-6">
-                                    <label class="form-label fw-semibold text-dark small mb-1" id="categoryLabel">Sektor Layanan <span class="text-danger">*</span></label>
-                                    <select class="form-select" id="category" name="category" required>
-                                        <option value="">Pilih Kategori...</option>
-                                        <option value="belanja_stok" data-scope="expense" hidden disabled>Belanja Stok Barang / Gas</option>
-                                        <option value="perawatan" data-scope="expense" hidden disabled>Perawatan &amp; Servis Aset</option>
-                                        <option value="operasional" data-scope="expense" hidden disabled>Biaya Operasional Desa</option>
-                                        @if($isRentalActive || $totalActive === 0)
-                                            <option value="penyewaan" data-scope="both">Penyewaan Alat</option>
-                                        @endif
-                                        @if($isGasActive || $totalActive === 0)
-                                            <option value="gas" data-scope="both">Penjualan Gas LPG</option>
-                                        @endif
-                                        @if($isMobilActive || $totalActive === 0)
-                                            <option value="mobil" data-scope="both">Penyewaan Transportasi</option>
-                                        @endif
-                                        @if($isFasilitasActive || $totalActive === 0)
-                                            <option value="fasilitas" data-scope="both">Fasilitas Umum</option>
-                                        @endif
-                                        <option value="lainnya" data-scope="both" id="categoryLainnyaOpt">Pendapatan Lain-lain</option>
-                                    </select>
-                                </div>
-                                <div class="col-12">
-                                    <label class="form-label fw-semibold text-dark small mb-1" id="nameLabel">Nama Barang / Layanan <span class="text-danger">*</span></label>
-                                    <input type="text" class="form-control" id="name" name="name" placeholder="Contoh: Sewa Tenda Pernikahan, Gas 3kg, dll." required>
-                                </div>
-                                <div class="col-12">
-                                    <label class="form-label fw-semibold text-dark small mb-1" id="descriptionLabel">
-                                        Keterangan / Catatan Tambahan <span class="text-muted fw-normal" id="descriptionReqBadge">(Opsional)</span>
+                            <!-- Dynamic Custom Category Input (Appears when "Lainnya" selected) -->
+                            <div class="col-12 d-none" id="customCategoryWrap">
+                                <div class="p-2 px-3 rounded-3 border bg-light">
+                                    <label class="form-label fw-semibold text-dark small mb-1" for="custom_category">
+                                        <i class="bx bx-edit-alt text-primary me-1"></i>Tulis Kategori Sendiri <span class="text-muted fw-normal">(Opsional)</span>
                                     </label>
-                                    <textarea class="form-control" id="description" name="description" rows="3" placeholder="Contoh: Pelanggan Bpk. Budi RT 02, lunas dibayar tunai..."></textarea>
-                                    <small class="text-muted d-none mt-1" id="descriptionHelp">Wajib diisi minimal 5 karakter agar tujuan penggunaan uang kas desa tercatat jelas.</small>
+                                    <input type="text" class="form-control form-control-sm bg-white" id="custom_category" name="custom_category" maxlength="80" placeholder="Contoh: Sumbangan Warga, Denda Sewa, Lapak Bazaar...">
                                 </div>
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold text-dark small mb-1" for="name" id="nameLabel">Nama Barang / Layanan <span class="text-danger">*</span></label>
+                                <input type="text" class="form-control" id="name" name="name" placeholder="Contoh: Sewa Tenda Pernikahan, Penjualan Gas Offline" required>
+                            </div>
+
+                            <div class="col-12">
+                                <label class="form-label fw-semibold text-dark small mb-1" for="description" id="descriptionLabel">
+                                    Keterangan Tambahan <span class="text-muted fw-normal">(Opsional)</span>
+                                </label>
+                                <textarea class="form-control" id="description" name="description" rows="2" placeholder="Contoh: Pelanggan Bpk. Budi RT 02, lunas dibayar tunai..."></textarea>
+                                <small class="text-muted d-none mt-1" id="descriptionHelp">Wajib diisi minimal 5 karakter agar tujuan penggunaan uang kas tercatat jelas.</small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Panel Kanan: Nominal & Bukti -->
+                    <div class="col-12 col-lg-5 p-3 p-md-4" style="background: #f8fafc;">
+                        <div class="inc-modal-section-title mb-3 d-flex align-items-center gap-1">
+                            <i class="bx bx-calculator text-primary fs-6"></i>
+                            <span>Nominal &amp; Bukti</span>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label class="form-label fw-semibold text-dark small mb-1" for="quantity">Qty <span class="text-danger">*</span></label>
+                                <div class="input-group input-group-sm">
+                                    <button class="btn btn-white border px-2 text-primary" type="button" onclick="changeQty(-1)"><i class="bx bx-minus"></i></button>
+                                    <input type="number" class="form-control text-center fw-bold bg-white px-1" id="quantity" name="quantity" min="1" value="1" oninput="calculateTotal()" required>
+                                    <button class="btn btn-white border px-2 text-primary" type="button" onclick="changeQty(1)"><i class="bx bx-plus"></i></button>
+                                </div>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-semibold text-dark small mb-1" for="payment_method">Metode <span class="text-danger">*</span></label>
+                                <select class="form-select form-select-sm bg-white fw-medium" id="payment_method" name="payment_method" required>
+                                    <option value="tunai">Tunai</option>
+                                    <option value="transfer">Transfer Bank</option>
+                                </select>
                             </div>
                         </div>
 
-                        <!-- Panel Kanan: Perhitungan & Metode -->
-                        <div class="col-12 col-lg-5 bg-light p-3 p-md-4">
-                            <div class="fw-bold text-dark text-uppercase small mb-3 pb-2 border-bottom d-flex align-items-center gap-2">
-                                <i class="bx bx-calculator text-primary"></i>
-                                <span>Perhitungan Nominal</span>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold text-dark small mb-1" for="amount">Nominal Satuan <span class="text-danger">*</span></label>
+                            <div class="input-group">
+                                <span class="input-group-text bg-white fw-bold text-muted">Rp</span>
+                                <input type="number" class="form-control bg-white fw-semibold" id="amount" name="amount" min="0" placeholder="0" oninput="calculateTotal()" required>
                             </div>
+                        </div>
 
-                            <div class="row g-2 mb-3">
-                                <div class="col-6">
-                                    <label class="form-label fw-semibold text-dark small mb-1">Jumlah / Qty <span class="text-danger">*</span></label>
-                                    <div class="input-group input-group-sm">
-                                        <button class="btn btn-white border px-2 text-primary" type="button" onclick="changeQty(-1)"><i class="bx bx-minus"></i></button>
-                                        <input type="number" class="form-control text-center fw-bold bg-white" id="quantity" name="quantity" min="1" value="1" oninput="calculateTotal()" required>
-                                        <button class="btn btn-white border px-2 text-primary" type="button" onclick="changeQty(1)"><i class="bx bx-plus"></i></button>
+                        <!-- Live Total Box -->
+                        <div id="calcSummaryBox" class="inc-total-box is-income text-center mb-3">
+                            <small class="text-uppercase fw-bold text-success d-block" id="calcSummaryLabel" style="font-size: 0.68rem; letter-spacing: 0.04em;">Total Pemasukan</small>
+                            <div class="fw-bold text-success fs-4 lh-sm my-1" id="displayTotal">+Rp 0</div>
+                            <small class="text-muted" id="calcFormula" style="font-size: 0.74rem;">1 Unit &times; Rp 0</small>
+                        </div>
+
+                        <!-- Slim Upload Zone -->
+                        <div>
+                            <label class="form-label fw-semibold text-dark small mb-1">Bukti Foto / Nota <span class="text-muted fw-normal">(Opsional)</span></label>
+                            <div class="upload-zone-slim d-flex align-items-center gap-3" onclick="document.getElementById('proof_image').click()">
+                                <input type="file" class="d-none" id="proof_image" name="proof_image" accept="image/*" onchange="previewUploadFile(this)">
+                                <div id="uploadPrompt" class="d-flex align-items-center gap-2 w-100">
+                                    <span class="avatar avatar-sm bg-label-primary text-primary rounded-3 d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 36px; height: 36px;">
+                                        <i class="bx bx-cloud-upload fs-5"></i>
+                                    </span>
+                                    <div class="text-start min-w-0">
+                                        <div class="fw-semibold text-dark small text-truncate">Pilih Foto Struk / Nota</div>
+                                        <small class="text-muted d-block" style="font-size: 0.7rem;">JPG, PNG, WebP (Maks 2 MB)</small>
                                     </div>
                                 </div>
-                                <div class="col-6">
-                                    <label class="form-label fw-semibold text-dark small mb-1">Metode <span class="text-danger">*</span></label>
-                                    <select class="form-select form-select-sm bg-white fw-medium" id="payment_method" name="payment_method" required>
-                                        <option value="tunai">Tunai</option>
-                                        <option value="transfer">Transfer Bank</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <div class="mb-3">
-                                <label class="form-label fw-semibold text-dark small mb-1">Nominal Satuan <span class="text-danger">*</span></label>
-                                <div class="input-group">
-                                    <span class="input-group-text bg-white fw-bold">Rp</span>
-                                    <input type="number" class="form-control bg-white fw-semibold" id="amount" name="amount" min="0" placeholder="0" oninput="calculateTotal()" required>
-                                </div>
-                            </div>
-
-                            <div id="calcSummaryBox" class="card bg-label-success border-0 rounded-3 p-3 mb-3 text-center shadow-none">
-                                <small class="text-uppercase fw-bold text-success d-block mb-1" id="calcSummaryLabel" style="font-size: 0.68rem;">Total Pemasukan</small>
-                                <h4 class="fw-bold text-success mb-1" id="displayTotal">+Rp 0</h4>
-                                <small class="text-muted" id="calcFormula">1 Unit x Rp 0</small>
-                            </div>
-
-                            <div>
-                                <label class="form-label fw-semibold text-dark small mb-1">Bukti Foto / Nota <span class="text-muted fw-normal">(Opsional)</span></label>
-                                <div class="upload-zone p-3 text-center bg-white" onclick="document.getElementById('proof_image').click()">
-                                    <input type="file" class="d-none" id="proof_image" name="proof_image" accept="image/*" onchange="previewUploadFile(this)">
-                                    <div id="uploadPrompt">
-                                        <i class="bx bx-cloud-upload fs-2 text-primary"></i>
-                                        <div class="fw-semibold text-dark small">Pilih Foto Struk / Nota</div>
-                                        <small class="text-muted" style="font-size: 0.72rem;">JPG, PNG, WebP (Maks 2 MB)</small>
-                                    </div>
-                                    <div id="uploadSuccess" class="d-none align-items-center justify-content-center gap-2">
-                                        <i class="bx bx-check-circle fs-3 text-success"></i>
-                                        <div class="text-start overflow-hidden">
-                                            <div class="fw-semibold text-dark text-truncate small" id="uploadFileName" style="max-width: 160px;"></div>
-                                            <small class="text-success" style="font-size: 0.7rem;">Klik untuk ganti file</small>
-                                        </div>
+                                <div id="uploadSuccess" class="d-none align-items-center gap-2 w-100">
+                                    <span class="avatar avatar-sm bg-label-success text-success rounded-3 d-inline-flex align-items-center justify-content-center flex-shrink-0" style="width: 36px; height: 36px;">
+                                        <i class="bx bx-check-circle fs-5"></i>
+                                    </span>
+                                    <div class="text-start min-w-0 flex-grow-1">
+                                        <div class="fw-semibold text-dark text-truncate small" id="uploadFileName"></div>
+                                        <small class="text-success" style="font-size: 0.7rem;">Klik untuk ganti file</small>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer border-top bg-white py-3 px-4 d-flex justify-content-between">
-                    <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
-                    <button type="submit" class="btn btn-success rounded-pill px-4 shadow-sm" id="submitBtn">
-                        <i class="bx bx-save me-1"></i> Simpan Pemasukan
-                    </button>
-                </div>
-            </form>
-        </div>
+            </div>
+
+            <!-- Fixed Modal Footer (Always Visible & Clickable) -->
+            <div class="modal-footer border-top py-3 px-3 px-md-4 d-flex justify-content-between align-items-center">
+                <button type="button" class="btn btn-outline-secondary rounded-pill px-4" data-bs-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-success rounded-pill px-4 shadow-sm d-inline-flex align-items-center gap-1" id="submitBtn">
+                    <i class="bx bx-save"></i>
+                    <span>Simpan Pemasukan</span>
+                </button>
+            </div>
+        </form>
     </div>
 </div>
 
@@ -1054,16 +1215,25 @@
 <!-- Scripts -->
 <script src="https://cdn.jsdelivr.net/npm/apexcharts@latest/dist/apexcharts.min.js"></script>
 <script>
+    let cashflowChartInstance = null;
+    const cashflowIncomeData = {!! json_encode(array_values($monthlyIncome)) !!};
+    const cashflowExpenseData = {!! json_encode(array_values($monthlyExpense)) !!};
+    const cashflowLabels = {!! json_encode(array_keys($monthlyIncome)) !!};
+
+    function formatIdr(val) {
+        return new Intl.NumberFormat('id-ID').format(Math.round(Number(val) || 0));
+    }
+
     function calculateTotal() {
         const qty = parseInt(document.getElementById('quantity').value) || 0;
         const price = parseFloat(document.getElementById('amount').value) || 0;
         const total = qty * price;
         const isExpense = (document.getElementById('entry_type')?.value || 'income') === 'expense';
         const prefix = isExpense ? '-Rp ' : '+Rp ';
-        document.getElementById('displayTotal').innerText = prefix + new Intl.NumberFormat('id-ID').format(total);
+        document.getElementById('displayTotal').innerText = prefix + formatIdr(total);
         const subCalc = document.getElementById('calcFormula');
         if (subCalc) {
-            subCalc.innerText = qty + ' Unit x Rp ' + new Intl.NumberFormat('id-ID').format(price);
+            subCalc.innerText = qty + ' Unit × Rp ' + formatIdr(price);
         }
     }
 
@@ -1079,8 +1249,26 @@
         if (input.files && input.files[0]) {
             document.getElementById('uploadFileName').innerText = input.files[0].name;
             document.getElementById('uploadPrompt').classList.add('d-none');
+            document.getElementById('uploadPrompt').classList.remove('d-flex');
             document.getElementById('uploadSuccess').classList.remove('d-none');
             document.getElementById('uploadSuccess').classList.add('d-flex');
+        }
+    }
+
+    function toggleCustomCategoryField(shouldFocus = false) {
+        const categorySelect = document.getElementById('category');
+        const wrap = document.getElementById('customCategoryWrap');
+        const customInput = document.getElementById('custom_category');
+        if (!categorySelect || !wrap) return;
+
+        const isCustom = categorySelect.value === 'lainnya';
+        wrap.classList.toggle('d-none', !isCustom);
+        if (isCustom && customInput) {
+            const isExpense = (document.getElementById('entry_type')?.value || 'income') === 'expense';
+            customInput.placeholder = isExpense
+                ? 'Contoh: Konsumsi Rapat, Beli BBM Generator, Listrik Balai...'
+                : 'Contoh: Sumbangan Warga, Denda Sewa, Sewa Lapak Bazaar...';
+            if (shouldFocus) customInput.focus();
         }
     }
 
@@ -1110,7 +1298,7 @@
         }
         if (subEl) {
             subEl.innerText = isExpense
-                ? 'Catat belanja stok, perawatan, servis, atau biaya operasional desa'
+                ? 'Belanja stok, perawatan aset, servis, atau biaya operasional desa'
                 : 'Pemasukan tunai/transfer di luar pesanan aplikasi';
         }
 
@@ -1127,14 +1315,9 @@
             }
         }
 
-        const lainnyaOpt = document.getElementById('categoryLainnyaOpt');
-        if (lainnyaOpt) {
-            lainnyaOpt.text = isExpense ? 'Pengeluaran Lainnya' : 'Pendapatan Lain-lain';
-        }
-
         const catLabel = document.getElementById('categoryLabel');
         if (catLabel) {
-            catLabel.innerHTML = (isExpense ? 'Kategori Pengeluaran' : 'Sektor Layanan') + ' <span class="text-danger">*</span>';
+            catLabel.innerHTML = (isExpense ? 'Kategori Pengeluaran' : 'Kategori Pemasukan') + ' <span class="text-danger">*</span>';
         }
 
         const nameLabel = document.getElementById('nameLabel');
@@ -1144,8 +1327,8 @@
         }
         if (nameInput) {
             nameInput.placeholder = isExpense
-                ? 'Contoh: Beli Stok Gas LPG 3Kg, Servis Mobil Desa, Beli Terpal Tenda'
-                : 'Contoh: Sewa Tenda Pernikahan, Penjualan Gas Offline, dll.';
+                ? 'Contoh: Beli Stok Gas LPG 3Kg, Servis Mobil Desa'
+                : 'Contoh: Sewa Tenda Pernikahan, Penjualan Gas Offline';
         }
 
         const descInput = document.getElementById('description');
@@ -1154,13 +1337,13 @@
         if (descInput) {
             descInput.required = isExpense;
             descInput.placeholder = isExpense
-                ? 'Contoh: Beli ulang 15 tabung gas LPG 3kg di Agen Pangkalan Bengkalis untuk stok desa...'
+                ? 'Contoh: Beli ulang 15 tabung gas LPG 3kg di Agen Pangkalan untuk stok desa...'
                 : 'Contoh: Pelanggan Bpk. Budi RT 02, lunas dibayar tunai...';
         }
         if (descLabel) {
             descLabel.innerHTML = isExpense
                 ? 'Keterangan / Tujuan Pengeluaran <span class="text-danger">*</span>'
-                : 'Keterangan / Catatan Tambahan <span class="text-muted fw-normal">(Opsional)</span>';
+                : 'Keterangan Tambahan <span class="text-muted fw-normal">(Opsional)</span>';
         }
         if (descHelp) {
             descHelp.classList.toggle('d-none', !isExpense);
@@ -1170,20 +1353,21 @@
         const calcLabel = document.getElementById('calcSummaryLabel');
         const dispTotal = document.getElementById('displayTotal');
         if (calcBox && calcLabel && dispTotal) {
-            calcBox.className = 'card border-0 rounded-3 p-3 mb-3 text-center shadow-none ' + (isExpense ? 'bg-label-danger' : 'bg-label-success');
-            calcLabel.className = 'text-uppercase fw-bold d-block mb-1 ' + (isExpense ? 'text-danger' : 'text-success');
+            calcBox.className = 'inc-total-box text-center mb-3 ' + (isExpense ? 'is-expense' : 'is-income');
+            calcLabel.className = 'text-uppercase fw-bold d-block ' + (isExpense ? 'text-danger' : 'text-success');
             calcLabel.innerText = isExpense ? 'Total Pengeluaran' : 'Total Pemasukan';
-            dispTotal.className = 'fw-bold mb-1 ' + (isExpense ? 'text-danger' : 'text-success');
+            dispTotal.className = 'fw-bold fs-4 lh-sm my-1 ' + (isExpense ? 'text-danger' : 'text-success');
         }
 
         const submitBtn = document.getElementById('submitBtn');
         if (submitBtn) {
-            submitBtn.className = 'btn rounded-pill px-4 shadow-sm ' + (isExpense ? 'btn-danger' : 'btn-success');
+            submitBtn.className = 'btn rounded-pill px-4 shadow-sm d-inline-flex align-items-center gap-1 ' + (isExpense ? 'btn-danger' : 'btn-success');
             submitBtn.innerHTML = isEditing
-                ? '<i class="bx bx-save me-1"></i> Simpan Perubahan'
-                : (isExpense ? '<i class="bx bx-save me-1"></i> Simpan Pengeluaran' : '<i class="bx bx-save me-1"></i> Simpan Pemasukan');
+                ? '<i class="bx bx-save"></i><span>Simpan Perubahan</span>'
+                : (isExpense ? '<i class="bx bx-save"></i><span>Simpan Pengeluaran</span>' : '<i class="bx bx-save"></i><span>Simpan Pemasukan</span>');
         }
 
+        toggleCustomCategoryField(false);
         calculateTotal();
     }
 
@@ -1194,9 +1378,35 @@
         document.getElementById('transaction_date').value = '{{ date('Y-m-d') }}';
         document.getElementById('payment_method').value = 'tunai';
         document.getElementById('quantity').value = 1;
+        const customInput = document.getElementById('custom_category');
+        if (customInput) customInput.value = '';
         setManualEntryType(type, false);
         const modalEl = document.getElementById('manualTransactionModal');
         (bootstrap.Modal.getInstance(modalEl) || new bootstrap.Modal(modalEl)).show();
+    };
+
+    window.switchCashflowChart = function(mode, clickedBtn) {
+        document.querySelectorAll('[data-chart-mode]').forEach(btn => {
+            btn.classList.remove('active-all', 'active-income', 'active-expense');
+        });
+        if (clickedBtn) {
+            clickedBtn.classList.add(mode === 'income' ? 'active-income' : (mode === 'expense' ? 'active-expense' : 'active-all'));
+        }
+        if (!cashflowChartInstance) return;
+
+        if (mode === 'income') {
+            cashflowChartInstance.updateOptions({ colors: ['#10b981'] }, false, false);
+            cashflowChartInstance.updateSeries([{ name: 'Pemasukan', data: cashflowIncomeData }]);
+        } else if (mode === 'expense') {
+            cashflowChartInstance.updateOptions({ colors: ['#ef4444'] }, false, false);
+            cashflowChartInstance.updateSeries([{ name: 'Pengeluaran', data: cashflowExpenseData }]);
+        } else {
+            cashflowChartInstance.updateOptions({ colors: ['#10b981', '#ef4444'] }, false, false);
+            cashflowChartInstance.updateSeries([
+                { name: 'Pemasukan', data: cashflowIncomeData },
+                { name: 'Pengeluaran', data: cashflowExpenseData }
+            ]);
+        }
     };
 
     window.filterManualRows = function(filterType, clickedBtn) {
@@ -1219,27 +1429,42 @@
     };
 
     document.addEventListener('DOMContentLoaded', function() {
-        const monthlyVals = {!! json_encode(array_values($monthlyIncome)) !!};
-        const monthlyExpVals = {!! json_encode(array_values($monthlyExpense)) !!};
-        const monthlyLabels = {!! json_encode(array_keys($monthlyIncome)) !!};
-        const maxMonthly = Math.max(0, ...monthlyVals.map(Number), ...monthlyExpVals.map(Number));
+        const maxMonthly = Math.max(0, ...cashflowIncomeData.map(Number), ...cashflowExpenseData.map(Number));
 
         const kinerjaEl = document.querySelector("#kinerjaChart");
         if (kinerjaEl) {
-            new ApexCharts(kinerjaEl, {
+            cashflowChartInstance = new ApexCharts(kinerjaEl, {
                 series: [
-                    { name: 'Pemasukan', data: monthlyVals },
-                    { name: 'Pengeluaran', data: monthlyExpVals }
+                    { name: 'Pemasukan', data: cashflowIncomeData },
+                    { name: 'Pengeluaran', data: cashflowExpenseData }
                 ],
-                chart: { type: 'area', height: 310, toolbar: { show: false } },
-                colors: ['#696cff', '#ff3e1d'],
-                fill: { type: 'gradient', gradient: { shadeIntensity: 1, opacityFrom: 0.38, opacityTo: 0.04, stops: [0, 90, 100] } },
+                chart: {
+                    type: 'bar',
+                    height: 300,
+                    toolbar: { show: false },
+                    fontFamily: 'inherit'
+                },
+                colors: ['#10b981', '#ef4444'],
+                plotOptions: {
+                    bar: {
+                        horizontal: false,
+                        columnWidth: '56%',
+                        borderRadius: 6,
+                        borderRadiusApplication: 'end'
+                    }
+                },
                 dataLabels: { enabled: false },
-                stroke: { curve: 'smooth', width: 3 },
-                legend: { position: 'top', horizontalAlign: 'right', fontSize: '12px' },
+                stroke: { show: true, width: 2, colors: ['transparent'] },
+                legend: { position: 'top', horizontalAlign: 'right', fontSize: '12px', markers: { radius: 12 } },
                 xaxis: {
-                    categories: monthlyLabels,
-                    labels: { style: { colors: '#8592a3', fontSize: '11px' } },
+                    categories: cashflowLabels,
+                    tooltip: { enabled: false },
+                    labels: {
+                        style: { colors: '#64748b', fontSize: '11px' },
+                        formatter: function(val) {
+                            return window.innerWidth < 576 && typeof val === 'string' ? val.slice(0, 3) : val;
+                        }
+                    },
                     axisBorder: { show: false },
                     axisTicks: { show: false }
                 },
@@ -1247,7 +1472,7 @@
                     min: 0,
                     max: maxMonthly > 0 ? undefined : 100000,
                     labels: {
-                        style: { colors: '#8592a3', fontSize: '11px' },
+                        style: { colors: '#64748b', fontSize: '11px' },
                         formatter: function(val) {
                             if (val >= 1000000) return 'Rp ' + (val / 1000000).toFixed(1).replace('.0', '') + ' jt';
                             if (val >= 1000) return 'Rp ' + Math.round(val / 1000) + ' rb';
@@ -1255,23 +1480,46 @@
                         }
                     }
                 },
-                grid: { borderColor: '#eceef1', strokeDashArray: 4 },
+                grid: { borderColor: '#f1f5f9', strokeDashArray: 4 },
                 tooltip: {
-                    theme: 'light',
-                    y: {
-                        formatter: function (val) {
-                            return "Rp " + new Intl.NumberFormat('id-ID').format(val);
-                        }
+                    shared: true,
+                    intersect: false,
+                    custom: function({ dataPointIndex }) {
+                        const month = cashflowLabels[dataPointIndex] || '';
+                        const inc = Number(cashflowIncomeData[dataPointIndex] || 0);
+                        const exp = Number(cashflowExpenseData[dataPointIndex] || 0);
+                        const net = inc - exp;
+                        const netSign = net < 0 ? '-' : '';
+                        const netColor = net < 0 ? '#dc2626' : '#4338ca';
+                        return `
+                            <div class="inc-chart-tooltip">
+                                <div class="inc-chart-tooltip-title">${month} {{ $year }}</div>
+                                <div class="inc-chart-tooltip-row">
+                                    <span style="color:#64748b;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;margin-right:6px;"></span>Pemasukan</span>
+                                    <strong style="color:#059669;">+Rp ${formatIdr(inc)}</strong>
+                                </div>
+                                <div class="inc-chart-tooltip-row">
+                                    <span style="color:#64748b;"><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#ef4444;margin-right:6px;"></span>Pengeluaran</span>
+                                    <strong style="color:#dc2626;">-Rp ${formatIdr(exp)}</strong>
+                                </div>
+                                <div class="inc-chart-tooltip-net">
+                                    <span style="color:#334155;">Kas Bersih</span>
+                                    <span style="color:${netColor};">${netSign}Rp ${formatIdr(Math.abs(net))}</span>
+                                </div>
+                            </div>
+                        `;
                     }
                 },
                 responsive: [{
                     breakpoint: 576,
                     options: {
-                        chart: { height: 250 },
-                        xaxis: { labels: { rotate: -45, style: { fontSize: '10px' } } }
+                        chart: { height: 255 },
+                        plotOptions: { bar: { columnWidth: '68%', borderRadius: 4 } },
+                        xaxis: { labels: { style: { fontSize: '10px' } } }
                     }
                 }]
-            }).render();
+            });
+            cashflowChartInstance.render();
         }
 
         const pieEl = document.querySelector("#pendapatanPieChart");
@@ -1309,7 +1557,7 @@
                                         fontSize: '13px',
                                         color: '#8592a3',
                                         formatter: function (w) {
-                                            return "Rp " + new Intl.NumberFormat('id-ID').format(w.globals.seriesTotals.reduce((a, b) => a + b, 0));
+                                            return "Rp " + formatIdr(w.globals.seriesTotals.reduce((a, b) => a + b, 0));
                                         }
                                     }
                                 }
@@ -1319,7 +1567,7 @@
                     tooltip: {
                         y: {
                             formatter: function (val) {
-                                return "Rp " + new Intl.NumberFormat('id-ID').format(val);
+                                return "Rp " + formatIdr(val);
                             }
                         }
                     },
@@ -1389,8 +1637,11 @@
                 document.getElementById('transactionId').value = '';
                 document.getElementById('transaction_date').value = '{{ date('Y-m-d') }}';
                 document.getElementById('payment_method').value = 'tunai';
+                const customInput = document.getElementById('custom_category');
+                if (customInput) customInput.value = '';
                 setManualEntryType('income', false);
                 document.getElementById('uploadPrompt')?.classList.remove('d-none');
+                document.getElementById('uploadPrompt')?.classList.add('d-flex');
                 document.getElementById('uploadSuccess')?.classList.add('d-none');
                 document.getElementById('uploadSuccess')?.classList.remove('d-flex');
                 const fn = document.getElementById('uploadFileName');
@@ -1409,6 +1660,9 @@
         document.getElementById('transactionId').value = btn.getAttribute('data-id');
         document.getElementById('transaction_date').value = btn.getAttribute('data-date');
         document.getElementById('category').value = btn.getAttribute('data-category');
+        const customInput = document.getElementById('custom_category');
+        if (customInput) customInput.value = btn.getAttribute('data-custom-category') || '';
+        toggleCustomCategoryField(false);
         document.getElementById('payment_method').value = btn.getAttribute('data-payment-method') || 'tunai';
         document.getElementById('name').value = btn.getAttribute('data-name');
         document.getElementById('description').value = btn.getAttribute('data-description') || '';
@@ -1425,7 +1679,7 @@
             text: "Catatan tidak akan dihitung lagi di Buku Kas, namun arsip dan buktinya tetap tersimpan untuk audit.",
             icon: 'warning',
             showCancelButton: true,
-            confirmButtonColor: '#ff3e1d',
+            confirmButtonColor: '#ef4444',
             cancelButtonColor: '#8592a3',
             confirmButtonText: 'Ya, Batalkan!',
             cancelButtonText: 'Tutup'

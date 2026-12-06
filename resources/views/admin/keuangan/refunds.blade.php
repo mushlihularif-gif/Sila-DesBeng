@@ -50,9 +50,9 @@
             </h4>
             <p class="text-muted small mb-0">Pencatatan dan bukti pengembalian dana manual untuk pesanan yang dibatalkan setelah dibayar.</p>
         </div>
-        <a href="{{ route('admin.laporan.pendapatan') }}" class="btn btn-outline-secondary rounded-pill px-3 shadow-sm d-inline-flex align-items-center gap-1">
-            <i class="bx bx-line-chart"></i>
-            <span>Laporan Pendapatan</span>
+        <a href="{{ route('admin.laporan.pendapatan') }}" class="btn btn-outline-primary rounded-pill px-3 shadow-sm d-inline-flex align-items-center gap-1">
+            <i class="bx bx-wallet"></i>
+            <span>Buku Kas &amp; Pengeluaran</span>
         </a>
     </div>
 
@@ -97,10 +97,11 @@
                         <i class="bx bx-info-circle fs-4"></i>
                     </div>
                     <div>
-                        <h6 class="fw-bold text-primary mb-1">Prosedur Pengembalian Manual</h6>
-                        <p class="mb-0 text-primary small" style="opacity: 0.9; line-height: 1.5;">
-                            Daftar ini berisi pembayaran transfer atau tunai yang sudah diterima desa, lalu pesanannya dibatalkan.
-                            <strong>Kembalikan dana ke warga terlebih dahulu</strong> melalui transfer bank atau tunai langsung, kemudian unggah bukti pengembaliannya di bawah ini. Tombol ini hanya untuk pencatatan dan tidak mentransfer uang otomatis.
+                        <h6 class="fw-bold text-primary mb-1">Prosedur Pengembalian Dana Pesanan Batal</h6>
+                        <p class="mb-0 text-primary small" style="opacity: 0.92; line-height: 1.55;">
+                            Daftar ini <strong>khusus untuk pembayaran transfer/tunai warga yang sudah lunas lalu pesanannya dibatalkan</strong>.
+                            Kembalikan dana ke warga terlebih dahulu melalui transfer bank atau tunai langsung, lalu unggah bukti pengembaliannya di bawah ini.
+                            Untuk mencatat <strong>pengeluaran operasional desa</strong> (beli stok gas, servis, belanja harian), gunakan tombol <strong>Pengeluaran</strong> di menu <a href="{{ route('admin.laporan.pendapatan') }}" class="fw-bold text-decoration-underline">Laporan Pendapatan &amp; Kas</a>.
                         </p>
                     </div>
                 </div>
@@ -224,7 +225,10 @@
                     <i class="bx bx-check-shield fs-1"></i>
                 </div>
                 <h6 class="fw-bold text-dark mb-1">Belum Ada Catatan Pengembalian Dana</h6>
-                <p class="text-muted small mb-0">Tidak ada pesanan lunas yang dibatalkan dan memerlukan pengembalian dana manual saat ini.</p>
+                <p class="text-muted small mb-3">Tidak ada pesanan lunas warga yang dibatalkan saat ini. Jika ingin mencatat belanja stok atau pengeluaran operasional desa, catat melalui Buku Kas.</p>
+                <a href="{{ route('admin.laporan.pendapatan') }}" class="btn btn-sm btn-outline-primary rounded-pill px-4">
+                    <i class="bx bx-wallet me-1"></i>Buka Buku Kas &amp; Pengeluaran
+                </a>
             </div>
         </div>
     @endforelse

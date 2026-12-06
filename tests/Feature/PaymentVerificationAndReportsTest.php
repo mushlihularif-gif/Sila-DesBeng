@@ -63,6 +63,7 @@ class PaymentVerificationAndReportsTest extends TestCase
             $t->string('proof_image')->nullable();
         });
         (require database_path('migrations/2026_12_06_000001_add_entry_type_to_manual_reports_table.php'))->up();
+        (require database_path('migrations/2026_12_06_000002_add_custom_category_to_manual_reports_table.php'))->up();
 
         Schema::create('system_settings', fn (Blueprint $t) => $t->id());
         Schema::create('staff_permissions', function (Blueprint $t) {
@@ -584,7 +585,8 @@ class PaymentVerificationAndReportsTest extends TestCase
         $this->assertEquals(225000, $cbData['totalPendapatanData']['net_balance']);
 
         // Render penuh Blade income & income_history (memastikan nol error runtime pada template)
-        $incomeSectionHtml = $cashbookView->renderSections()['content'] ?? '';
+        $incomeSections = $cashbookView->renderSections();
+        $incomeSectionHtml = $incomeSections['content'] ?? '';
         $this->assertStringContainsString('Kas Bersih Layanan Tahun', $incomeSectionHtml);
         $this->assertStringContainsString('225.000', $incomeSectionHtml);
         $this->assertStringContainsString('Belanja Stok Gas LPG', $incomeSectionHtml);
@@ -596,5 +598,10 @@ class PaymentVerificationAndReportsTest extends TestCase
         $this->assertStringContainsString('75.000', $historySectionHtml);
         $this->assertStringContainsString('225.000', $historySectionHtml);
         $this->assertStringContainsString('Kas Keluar', $historySectionHtml);
+
+        // Render penuh halaman Pengembalian Dana untuk memastikan nol error runtime
+        $refundsView = app(\App\Http\Controllers\Admin\RefundController::class)->index();
+        $refundsHtml = $refundsView->renderSections()['content'] ?? '';
+        $this->assertStringContainsString('Buku Kas &amp; Pengeluaran', $refundsHtml);
     }
 }

@@ -48,6 +48,7 @@ class FinanceAuditTest extends TestCase
             $t->string('proof_image')->nullable();
         });
         (require database_path('migrations/2026_12_06_000001_add_entry_type_to_manual_reports_table.php'))->up();
+        (require database_path('migrations/2026_12_06_000002_add_custom_category_to_manual_reports_table.php'))->up();
         (require database_path('migrations/2026_08_11_120100_create_wallet_transactions_table.php'))->up();
         Schema::create('penarikan_saldo', function (Blueprint $t) {
             $t->id();
@@ -433,5 +434,51 @@ class FinanceAuditTest extends TestCase
         $this->assertEquals(100000, $monthly['total']['revenue']);
         $this->assertEquals(35000, $monthly['expenses']['total']);
         $this->assertEquals(65000, $monthly['net_balance']);
+
+        // Kategori ketik sendiri (custom_category) bekerja untuk pemasukan maupun pengeluaran
+        $customIncReq = Request::create('/', 'POST', [
+            'entry_type' => ManualReport::TYPE_INCOME,
+            'category' => 'lainnya',
+            'custom_category' => 'Sumbangan Acara Desa',
+            'name' => 'Donasi Tenda Acara',
+            'amount' => 50000,
+            'quantity' => 1,
+            'payment_method' => 'tunai',
+            'transaction_date' => today()->toDateString(),
+        ]);
+        $controller->storeManualTransaction($customIncReq);
+        $customInc = ManualReport::where('name', 'Donasi Tenda Acara')->firstOrFail();
+        $this->assertSame('Sumbangan Acara Desa', $customInc->category_label);
+
+        $customExpReq = Request::create('/', 'POST', [
+            'entry_type' => ManualReport::TYPE_EXPENSE,
+            'category' => 'lainnya',
+            'custom_category' => 'Beli BBM Generator',
+            'name' => 'Pertalite Genset Desa',
+            'description' => 'Pembelian BBM untuk genset acara posyandu desa',
+            'amount' => 25000,
+            'quantity' => 1,
+            'payment_method' => 'tunai',
+            'transaction_date' => today()->toDateString(),
+        ]);
+        $controller->storeManualTransaction($customExpReq);
+        $customExp = ManualReport::where('name', 'Pertalite Genset Desa')->firstOrFail();
+        $this->assertSame('Beli BBM Generator', $customExp->category_label);
+
+        // Mengubah kategori ke kategori baku otomatis membersihkan custom_category
+        $updateReq = Request::create('/', 'PUT', [
+            'entry_type' => ManualReport::TYPE_EXPENSE,
+            'category' => 'operasional',
+            'custom_category' => 'Beli BBM Generator',
+            'name' => 'Pertalite Genset Desa',
+            'description' => 'Pembelian BBM untuk genset acara posyandu desa',
+            'amount' => 25000,
+            'quantity' => 1,
+            'payment_method' => 'tunai',
+            'transaction_date' => today()->toDateString(),
+        ]);
+        $controller->updateManualTransaction($updateReq, $customExp->id);
+        $this->assertNull($customExp->fresh()->custom_category);
+        $this->assertSame('Biaya Operasional Desa', $customExp->fresh()->category_label);
     }
 }

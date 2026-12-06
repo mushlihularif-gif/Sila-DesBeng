@@ -24,6 +24,9 @@ class ManualReport extends Model
             if ($model->isDirty('name')) {
                 $model->name = strip_tags($model->name);
             }
+            if ($model->isDirty('custom_category') && $model->custom_category !== null) {
+                $model->custom_category = trim(strip_tags($model->custom_category));
+            }
         });
     }
 
@@ -35,9 +38,15 @@ class ManualReport extends Model
         return \Illuminate\Support\Facades\Schema::hasColumn('manual_reports', 'entry_type');
     }
 
+    public static function hasCustomCategoryColumn(): bool
+    {
+        return \Illuminate\Support\Facades\Schema::hasColumn('manual_reports', 'custom_category');
+    }
+
     protected $fillable = [
         'entry_type',
         'category',
+        'custom_category',
         'name',
         'description',
         'amount',
@@ -161,15 +170,19 @@ class ManualReport extends Model
      */
     public function getCategoryLabelAttribute()
     {
+        if ($this->category === 'lainnya' && filled($this->custom_category ?? null)) {
+            return $this->custom_category;
+        }
+
         $labels = [
             'penyewaan' => 'Penyewaan Alat',
-            'gas' => 'Penjualan Gas',
-            'mobil' => 'Penyewaan Mobil',
+            'gas' => 'Penjualan Gas LPG',
+            'mobil' => 'Transportasi',
             'fasilitas' => 'Fasilitas Umum',
             'pasar' => 'Pasar Daerah',
-            'belanja_stok' => 'Belanja Stok Barang/Gas',
-            'perawatan' => 'Perawatan & Servis',
-            'operasional' => 'Biaya Operasional',
+            'belanja_stok' => 'Belanja Stok Barang / Gas',
+            'perawatan' => 'Perawatan & Servis Aset',
+            'operasional' => 'Biaya Operasional Desa',
             'lainnya' => $this->isExpense() ? 'Pengeluaran Lainnya' : 'Pendapatan Lainnya',
         ];
 
