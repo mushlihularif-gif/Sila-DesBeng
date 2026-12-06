@@ -101,6 +101,9 @@ class ReportController extends Controller
         $totalPasar = $current['pasar']['revenue']; // Historical transactions remain available.
         $manualLainnya = $current['lainnya']['revenue'];
         $totalPendapatan = $current['total']['revenue'];
+        $totalPengeluaran = $current['expenses']['total'] ?? 0;
+        $expenseCount = $current['expenses']['transactions'] ?? 0;
+        $kasBersih = $current['net_balance'] ?? ($totalPendapatan - $totalPengeluaran);
         $totalTrxYear = $current['total']['transactions'];
         $rentalCount = $current['rental']['transactions'];
         $gasCount = $current['gas']['transactions'];
@@ -108,23 +111,34 @@ class ReportController extends Controller
         $fasilitasCount = $current['fasilitas']['transactions'];
         $pasarCount = $current['pasar']['transactions'];
         $monthlyIncome = [];
+        $monthlyExpense = [];
         $dataPoints = [];
         $growth = [];
         for ($month = 1; $month <= 12; $month++) {
-            $value = FinanceRecords::summary($year, $month)['total']['revenue'];
-            $monthlyIncome[self::getMonthName($month)] = $value;
-            $dataPoints[] = ['label' => self::getMonthName($month), 'y' => $value];
+            $monthSummary = FinanceRecords::summary($year, $month);
+            $value = $monthSummary['total']['revenue'];
+            $expVal = $monthSummary['expenses']['total'] ?? 0;
+            $monthName = self::getMonthName($month);
+            $monthlyIncome[$monthName] = $value;
+            $monthlyExpense[$monthName] = $expVal;
+            $dataPoints[] = ['label' => $monthName, 'y' => $value, 'expense' => $expVal];
         }
         foreach (['total', 'rental', 'gas', 'mobil', 'fasilitas', 'pasar'] as $type) {
             $old = $previous[$type]['revenue'];
             $value = $current[$type]['revenue'];
             $growth[$type] = $old == 0 ? ($value > 0 ? 100 : 0) : round(($value - $old) / $old * 100, 1);
         }
+        $prevExpense = $previous['expenses']['total'] ?? 0;
+        $growth['expense'] = $prevExpense == 0 ? ($totalPengeluaran > 0 ? 100 : 0) : round(($totalPengeluaran - $prevExpense) / $prevExpense * 100, 1);
+
         $availableYears = FinanceRecords::payments()->pluck('created_at')
             ->concat(FinanceRecords::manual()->pluck('transaction_date'))
             ->filter()->map(fn ($date) => Carbon::parse($date)->year)
             ->push(now()->year)->unique()->sortDesc()->values()->all();
-        $manualReports = FinanceRecords::manual()->with('creator')->whereYear('transaction_date', $year)->orderByDesc('transaction_date')->get();
+        $manualReports = FinanceRecords::manual()->with('creator')->whereYear('transaction_date', $year)->orderByDesc('transaction_date')->orderByDesc('id')->get();
+        $incomeManualCount = $manualReports->filter(fn ($r) => ! $r->isExpense())->count();
+        $expenseManualCount = $manualReports->filter(fn ($r) => $r->isExpense())->count();
+        $pendingRefunds = FinanceRecords::pendingRefundsSummary();
         $rentalRequests = collect();
         $gasOrders = collect();
         $totalPendapatanData = FinanceRecords::summary($year, $request->integer('month', now()->month));
@@ -132,7 +146,9 @@ class ReportController extends Controller
         $activeServices = $this->getActivatedServices();
 
         return view('admin.laporan.income', compact('totalPenyewaan', 'totalGas', 'totalMobil', 'totalFasilitas', 'totalPasar',
-            'totalPendapatan', 'totalTrxYear', 'monthlyIncome', 'dataPoints', 'rentalRequests', 'gasOrders', 'manualReports', 'manualLainnya',
+            'totalPendapatan', 'totalPengeluaran', 'expenseCount', 'kasBersih', 'totalTrxYear',
+            'monthlyIncome', 'monthlyExpense', 'dataPoints', 'rentalRequests', 'gasOrders',
+            'manualReports', 'incomeManualCount', 'expenseManualCount', 'manualLainnya', 'pendingRefunds',
             'rentalCount', 'gasCount', 'mobilCount', 'fasilitasCount', 'pasarCount', 'year', 'totalPendapatanData',
             'unitPopulerData', 'growth', 'availableYears', 'activeServices'));
     }
@@ -465,12 +481,40 @@ class ReportController extends Controller
         if ($id) {
             FinanceRecords::manual()->findOrFail($id);
         }
+        $entryType = $request->input('entry_type', ManualReport::TYPE_INCOME);
+        if ($entryType === ManualReport::TYPE_EXPENSE && ! ManualReport::hasEntryTypeColumn()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kolom pencatatan pengeluaran belum aktif di database. Jalankan php artisan migrate terlebih dahulu.',
+            ], 503);
+        }
+
+        $allowedCategories = $entryType === ManualReport::TYPE_EXPENSE
+            ? 'belanja_stok,perawatan,operasional,penyewaan,gas,mobil,fasilitas,lainnya'
+            : 'penyewaan,gas,mobil,fasilitas,lainnya';
+
         $data = $request->validate([
-            'category' => 'required|in:penyewaan,gas,mobil,fasilitas,lainnya', 'name' => 'required|string|max:255',
-            'description' => 'nullable|string|max:2000', 'amount' => 'required|numeric|min:0|max:9999999999.99',
-            'quantity' => 'required|integer|min:1|max:10000', 'payment_method' => 'required|in:tunai',
-            'transaction_date' => 'required|date|before_or_equal:today', 'proof_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'entry_type' => 'nullable|in:income,expense',
+            'category' => 'required|in:'.$allowedCategories,
+            'name' => 'required|string|max:255',
+            'description' => $entryType === ManualReport::TYPE_EXPENSE ? 'required|string|min:5|max:2000' : 'nullable|string|max:2000',
+            'amount' => 'required|numeric|min:0|max:9999999999.99',
+            'quantity' => 'required|integer|min:1|max:10000',
+            'payment_method' => 'required|in:tunai,transfer',
+            'transaction_date' => 'required|date|before_or_equal:today',
+            'proof_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+        ], [
+            'description.required' => 'Keterangan pengeluaran wajib diisi (jelaskan untuk belanja/keperluan apa).',
+            'description.min' => 'Keterangan pengeluaran minimal 5 karakter agar jelas untuk audit kas desa.',
         ]);
+
+        if (ManualReport::hasEntryTypeColumn()) {
+            $data['entry_type'] = $entryType === ManualReport::TYPE_EXPENSE
+                ? ManualReport::TYPE_EXPENSE
+                : ManualReport::TYPE_INCOME;
+        } else {
+            unset($data['entry_type']);
+        }
         unset($data['proof_image']);
         $path = null;
         try {
@@ -481,7 +525,7 @@ class ReportController extends Controller
                 }
                 $data['proof_image'] = $path;
             }
-            $report = \DB::transaction(function () use ($request, $data, $id) {
+            $report = \DB::transaction(function () use ($request, $data, $id, $entryType) {
                 $report = $id ? FinanceRecords::manual()->lockForUpdate()->findOrFail($id) : new ManualReport;
                 $before = $report->getAttributes();
                 $report->fill($data);
@@ -490,13 +534,18 @@ class ReportController extends Controller
                 }
                 $report->region_id = auth()->user()->region_id;
                 $report->save();
-                ActivityLog::create(['user_id' => auth()->id(), 'action' => $id ? 'Update Manual Report' : 'Create Manual Report',
+                $labelAction = $entryType === ManualReport::TYPE_EXPENSE ? 'Manual Expense' : 'Manual Report';
+                ActivityLog::create(['user_id' => auth()->id(), 'action' => ($id ? 'Update ' : 'Create ').$labelAction,
                     'description' => json_encode(['report_id' => $report->id, 'before' => $before, 'after' => $report->getAttributes()], JSON_UNESCAPED_UNICODE), 'ip_address' => $request->ip()]);
 
                 return $report;
             });
 
-            return response()->json(['success' => true, 'message' => 'Catatan pendapatan tersimpan.', 'data' => $report]);
+            $savedMessage = $entryType === ManualReport::TYPE_EXPENSE
+                ? 'Catatan pengeluaran kas desa tersimpan.'
+                : 'Catatan pemasukan tersimpan.';
+
+            return response()->json(['success' => true, 'message' => $savedMessage, 'data' => $report]);
         } catch (\Throwable $e) {
             if ($path) {
                 \Storage::disk('private')->delete($path);
@@ -561,8 +610,12 @@ class ReportController extends Controller
     public function incomeHistory(Request $request)
     {
         FinanceRecords::authorize();
-        $request->validate(['filter' => 'nullable|in:minggu_ini,bulan_ini,tahun_ini,semua']);
+        $request->validate([
+            'filter' => 'nullable|in:minggu_ini,bulan_ini,tahun_ini,semua',
+            'type' => 'nullable|in:all,income,expense',
+        ]);
         $filter = $request->input('filter', 'bulan_ini');
+        $entryFilter = $request->input('type', 'all');
         $activeServices = $this->getActivatedServices();
         $queryStartDate = match ($filter) {
             'minggu_ini' => now()->startOfWeek(), 'bulan_ini' => now()->startOfMonth(), 'tahun_ini' => now()->startOfYear(), default => null
@@ -571,30 +624,37 @@ class ReportController extends Controller
         $query = FinanceRecords::payments()->when($queryStartDate, fn ($q) => $q->whereBetween('created_at', [$queryStartDate, $queryEndDate]));
         $names = ['rental' => 'Sewa Alat', 'gas' => 'Gas Daerah', 'mobil' => 'Sewa Transportasi', 'fasilitas' => 'Fasilitas Umum', 'pasar' => 'Arsip Pasar Daerah'];
         $history = $query->get()->map(function ($entry) use ($names) {
-            return (object) ['id' => $entry->reference_id, 'type' => $names[$entry->reference_type],
-                'item_name' => 'Pembayaran pesanan #'.$entry->reference_id, 'date' => $entry->created_at, 'amount' => $entry->amount,
+            return (object) ['id' => $entry->reference_id, 'entry_type' => ManualReport::TYPE_INCOME,
+                'type' => $names[$entry->reference_type],
+                'item_name' => 'Pembayaran pesanan #'.$entry->reference_id,
+                'description' => $entry->notes,
+                'date' => $entry->created_at, 'amount' => (float) $entry->amount,
                 'payment_method' => $entry->source === 'gateway' ? 'Gateway' : 'Manual (tunai/transfer/e-wallet)',
                 'status' => 'verified', 'user_name' => '-', 'user_photo' => null, 'location' => '-', 'proof' => $entry->proof_path,
                 'proof_route' => $entry->proof_path ? route('admin.finance.proof', $entry->id) : null, 'proof_download' => null];
         });
 
-        // Laporan Manual
-        $manualQuery = FinanceRecords::manual()
-            ->with('creator');
+        // Catatan Manual (Pemasukan & Pengeluaran Operasional)
+        $manualQuery = FinanceRecords::manual()->with('creator');
 
         if ($queryStartDate) {
-            $manualQuery->whereBetween('transaction_date', [$queryStartDate->format('Y-m-d'), $queryEndDate->format('Y-m-d')]);
+            $manualQuery->whereDate('transaction_date', '>=', $queryStartDate->toDateString())
+                ->whereDate('transaction_date', '<=', $queryEndDate->toDateString());
         }
 
         $manual = $manualQuery->get()->map(function ($item) {
+            $isExpense = $item->isExpense();
+
             return (object) [
                 'id' => $item->id,
-                'type' => 'Laporan Manual ('.($item->category_label ?? ucfirst($item->category)).')',
-                'item_name' => $item->name.($item->description ? ' - '.$item->description : ''),
+                'entry_type' => $isExpense ? ManualReport::TYPE_EXPENSE : ManualReport::TYPE_INCOME,
+                'type' => ($isExpense ? 'Pengeluaran (' : 'Pemasukan Manual (').($item->category_label ?? ucfirst($item->category)).')',
+                'item_name' => $item->name,
+                'description' => $item->description,
                 'date' => Carbon::parse($item->transaction_date),
-                'amount' => $item->amount * $item->quantity,
+                'amount' => (float) ($item->amount * $item->quantity),
                 'payment_method' => $item->payment_method ?? 'Tunai',
-                'status' => 'completed',
+                'status' => $isExpense ? 'expense' : 'completed',
                 'user_name' => $item->creator->name ?? 'Admin',
                 'user_photo' => $item->creator->profile_photo_url ?? null,
                 'location' => '-',
@@ -604,11 +664,18 @@ class ReportController extends Controller
             ];
         });
 
-        $history = $history->merge($manual);
+        $allHistory = $history->merge($manual)->sortByDesc('date')->values();
+        $totalPemasukan = (float) $allHistory->where('entry_type', ManualReport::TYPE_INCOME)->sum('amount');
+        $totalPengeluaran = (float) $allHistory->where('entry_type', ManualReport::TYPE_EXPENSE)->sum('amount');
+        $kasBersih = $totalPemasukan - $totalPengeluaran;
 
-        // Sort by date descending
-        $history = $history->sortByDesc('date')->values();
+        $history = $entryFilter === 'all'
+            ? $allHistory
+            : $allHistory->where('entry_type', $entryFilter)->values();
 
-        return view('admin.laporan.income_history', compact('history', 'filter', 'activeServices'));
+        return view('admin.laporan.income_history', compact(
+            'history', 'filter', 'entryFilter', 'activeServices',
+            'totalPemasukan', 'totalPengeluaran', 'kasBersih'
+        ));
     }
 }

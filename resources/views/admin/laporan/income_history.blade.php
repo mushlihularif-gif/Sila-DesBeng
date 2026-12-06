@@ -1,6 +1,6 @@
 @extends('admin.layouts.admin')
 
-@section('title', 'Riwayat Pendapatan')
+@section('title', 'Riwayat Buku Kas')
 
 @section('content')
 <style>
@@ -11,6 +11,28 @@
         padding: 1rem;
         margin-bottom: 0.75rem;
     }
+    .hist-type-pill {
+        border: 1px solid #e2e8f0;
+        background: #fff;
+        color: #566a7f;
+        font-size: 0.78rem;
+        font-weight: 600;
+    }
+    .hist-type-pill.active-all {
+        background: #696cff;
+        border-color: #696cff;
+        color: #fff;
+    }
+    .hist-type-pill.active-income {
+        background: #28c76f;
+        border-color: #28c76f;
+        color: #fff;
+    }
+    .hist-type-pill.active-expense {
+        background: #ff3e1d;
+        border-color: #ff3e1d;
+        color: #fff;
+    }
 </style>
 
 @php
@@ -20,7 +42,12 @@
         'tahun_ini' => 'Tahun Ini',
         'semua' => 'Semua Waktu',
     ];
-    $totalNominal = $history->sum('amount');
+    $entryFilter = $entryFilter ?? 'all';
+    $totalPemasukan = (float) ($totalPemasukan ?? $history->where('entry_type', 'income')->sum('amount'));
+    $totalPengeluaran = (float) ($totalPengeluaran ?? $history->where('entry_type', 'expense')->sum('amount'));
+    $kasBersih = (float) ($kasBersih ?? ($totalPemasukan - $totalPengeluaran));
+    $kasSign = $kasBersih < 0 ? '-' : '';
+    $kasAbs = abs($kasBersih);
     $totalRows = $history->count();
 @endphp
 
@@ -30,13 +57,13 @@
         <div>
             <div class="mb-2">
                 <a href="{{ route('admin.laporan.pendapatan') }}" class="segi-back no-print">
-                    <i class="bx bx-arrow-back me-1"></i>Kembali ke Laporan Pendapatan
+                    <i class="bx bx-arrow-back me-1"></i>Kembali ke Laporan Pendapatan &amp; Kas
                 </a>
             </div>
             <h4 class="fw-bold mb-1">
-                <span class="text-muted fw-light">Laporan Pendapatan /</span> Riwayat Pemasukan
+                <span class="text-muted fw-light">Laporan Kas /</span> Riwayat Pemasukan &amp; Pengeluaran
             </h4>
-            <p class="text-muted small mb-0">Rincian seluruh transaksi pemasukan terverifikasi dan catatan manual.</p>
+            <p class="text-muted small mb-0">Rincian seluruh arus kas masuk terverifikasi dan catatan pengeluaran operasional desa.</p>
         </div>
         <div class="d-flex flex-wrap gap-2 w-100 w-md-auto justify-content-start justify-content-md-end no-print">
             <div class="dropdown flex-grow-1 flex-md-grow-0">
@@ -48,7 +75,7 @@
                 <ul class="dropdown-menu dropdown-menu-end shadow border-0 rounded-3">
                     @foreach($filterLabels as $key => $label)
                         <li>
-                            <a class="dropdown-item {{ $filter == $key ? 'active' : '' }}" href="{{ route('admin.laporan.pendapatan.riwayat', ['filter' => $key]) }}">
+                            <a class="dropdown-item {{ $filter == $key ? 'active' : '' }}" href="{{ route('admin.laporan.pendapatan.riwayat', ['filter' => $key, 'type' => $entryFilter]) }}">
                                 {{ $label }}
                             </a>
                         </li>
@@ -61,30 +88,43 @@
         </div>
     </div>
 
-    <!-- Summary Strip -->
+    <!-- Summary Strip: Pemasukan, Pengeluaran, Kas Bersih -->
     <div class="row g-3 mb-4">
-        <div class="col-12 col-sm-6">
+        <div class="col-12 col-md-4">
             <div class="card border-0 shadow-sm rounded-4 h-100">
                 <div class="card-body p-3 d-flex align-items-center gap-3">
                     <div class="avatar bg-label-success text-success rounded-3 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 44px; height: 44px;">
-                        <i class="bx bx-wallet fs-4"></i>
+                        <i class="bx bx-down-arrow-circle fs-4"></i>
                     </div>
                     <div>
                         <small class="text-muted fw-semibold d-block">Total Pemasukan ({{ $filterLabels[$filter] ?? 'Terpilih' }})</small>
-                        <h4 class="fw-bold text-success mb-0">Rp {{ number_format($totalNominal, 0, ',', '.') }}</h4>
+                        <h5 class="fw-bold text-success mb-0">+Rp {{ number_format($totalPemasukan, 0, ',', '.') }}</h5>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="col-12 col-sm-6">
+        <div class="col-12 col-md-4">
             <div class="card border-0 shadow-sm rounded-4 h-100">
                 <div class="card-body p-3 d-flex align-items-center gap-3">
-                    <div class="avatar bg-label-primary text-primary rounded-3 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 44px; height: 44px;">
-                        <i class="bx bx-receipt fs-4"></i>
+                    <div class="avatar bg-label-danger text-danger rounded-3 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 44px; height: 44px;">
+                        <i class="bx bx-up-arrow-circle fs-4"></i>
                     </div>
                     <div>
-                        <small class="text-muted fw-semibold d-block">Jumlah Transaksi Tercatat</small>
-                        <h4 class="fw-bold text-dark mb-0">{{ $totalRows }} Transaksi</h4>
+                        <small class="text-muted fw-semibold d-block">Total Pengeluaran ({{ $filterLabels[$filter] ?? 'Terpilih' }})</small>
+                        <h5 class="fw-bold text-danger mb-0">-Rp {{ number_format($totalPengeluaran, 0, ',', '.') }}</h5>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-12 col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-3 d-flex align-items-center gap-3">
+                    <div class="avatar {{ $kasBersih < 0 ? 'bg-label-danger text-danger' : 'bg-label-primary text-primary' }} rounded-3 d-flex align-items-center justify-content-center flex-shrink-0" style="width: 44px; height: 44px;">
+                        <i class="bx bx-wallet fs-4"></i>
+                    </div>
+                    <div>
+                        <small class="text-muted fw-semibold d-block">Kas Bersih ({{ $totalRows }} Baris Ditampilkan)</small>
+                        <h5 class="fw-bold {{ $kasBersih < 0 ? 'text-danger' : 'text-primary' }} mb-0">{{ $kasSign }}Rp {{ number_format($kasAbs, 0, ',', '.') }}</h5>
                     </div>
                 </div>
             </div>
@@ -93,17 +133,33 @@
 
     <!-- Data Card -->
     <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
-        @if(!$history->isEmpty())
-        <div class="card-header bg-white border-bottom py-3 px-3 px-md-4 d-flex flex-column flex-sm-row justify-content-between align-items-stretch align-items-sm-center gap-2 no-print">
-            <h6 class="fw-bold mb-0">Daftar Transaksi Masuk</h6>
-            <div style="min-width: 220px;">
-                <div class="input-group input-group-sm input-group-merge rounded-pill overflow-hidden border">
-                    <span class="input-group-text bg-light border-0"><i class="bx bx-search text-muted"></i></span>
-                    <input type="text" id="hist-search-input" class="form-control bg-light border-0 ps-1" placeholder="Cari layanan, item, metode...">
+        <div class="card-header bg-white border-bottom py-3 px-3 px-md-4 d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center gap-2 no-print">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <h6 class="fw-bold mb-0 me-2">Daftar Arus Kas</h6>
+                <div class="d-inline-flex gap-1">
+                    <a href="{{ route('admin.laporan.pendapatan.riwayat', ['filter' => $filter, 'type' => 'all']) }}"
+                       class="btn btn-sm rounded-pill px-3 hist-type-pill {{ $entryFilter === 'all' ? 'active-all' : '' }}">
+                        Semua
+                    </a>
+                    <a href="{{ route('admin.laporan.pendapatan.riwayat', ['filter' => $filter, 'type' => 'income']) }}"
+                       class="btn btn-sm rounded-pill px-3 hist-type-pill {{ $entryFilter === 'income' ? 'active-income' : '' }}">
+                        Pemasukan
+                    </a>
+                    <a href="{{ route('admin.laporan.pendapatan.riwayat', ['filter' => $filter, 'type' => 'expense']) }}"
+                       class="btn btn-sm rounded-pill px-3 hist-type-pill {{ $entryFilter === 'expense' ? 'active-expense' : '' }}">
+                        Pengeluaran
+                    </a>
                 </div>
             </div>
+            @if(!$history->isEmpty())
+            <div style="min-width: 240px;">
+                <div class="input-group input-group-sm input-group-merge rounded-pill overflow-hidden border">
+                    <span class="input-group-text bg-light border-0"><i class="bx bx-search text-muted"></i></span>
+                    <input type="text" id="hist-search-input" class="form-control bg-light border-0 ps-1" placeholder="Cari layanan, item, keterangan...">
+                </div>
+            </div>
+            @endif
         </div>
-        @endif
 
         <div class="card-body p-0">
             @if($history->isEmpty())
@@ -111,8 +167,8 @@
                     <div class="avatar avatar-lg bg-light text-muted rounded-circle mx-auto mb-3 d-flex align-items-center justify-content-center" style="width: 64px; height: 64px;">
                         <i class="bx bx-history fs-1 opacity-50"></i>
                     </div>
-                    <h6 class="text-dark fw-bold mb-1">Belum Ada Riwayat Pendapatan</h6>
-                    <p class="text-muted small mb-0">Belum ada pemasukan tercatat pada rentang waktu {{ strtolower($filterLabels[$filter] ?? 'ini') }}.</p>
+                    <h6 class="text-dark fw-bold mb-1">Belum Ada Riwayat Arus Kas</h6>
+                    <p class="text-muted small mb-0">Belum ada transaksi tercatat untuk filter dan rentang waktu {{ strtolower($filterLabels[$filter] ?? 'ini') }}.</p>
                 </div>
             @else
                 <!-- Desktop Table -->
@@ -121,9 +177,9 @@
                         <thead class="bg-light">
                             <tr>
                                 <th class="ps-4 py-3 text-uppercase text-secondary small fw-bold">Tanggal &amp; Waktu</th>
-                                <th class="py-3 text-uppercase text-secondary small fw-bold">Unit Layanan &amp; Item</th>
-                                <th class="py-3 text-uppercase text-secondary small fw-bold">Metode Bayar</th>
-                                <th class="py-3 text-uppercase text-secondary small fw-bold">Nominal Masuk</th>
+                                <th class="py-3 text-uppercase text-secondary small fw-bold">Kategori, Item &amp; Keterangan</th>
+                                <th class="py-3 text-uppercase text-secondary small fw-bold">Metode</th>
+                                <th class="py-3 text-uppercase text-secondary small fw-bold">Nominal</th>
                                 <th class="py-3 text-uppercase text-secondary small fw-bold">Status</th>
                                 <th class="text-center pe-4 py-3 text-uppercase text-secondary small fw-bold no-print">Bukti</th>
                             </tr>
@@ -131,12 +187,15 @@
                         <tbody>
                             @foreach($history as $item)
                             @php
-                                $typeColor = 'primary';
+                                $isExpense = ($item->entry_type ?? 'income') === 'expense';
+                                $typeColor = $isExpense ? 'danger' : 'primary';
                                 $sLower = strtolower($item->type);
-                                if (str_contains($sLower, 'gas')) $typeColor = 'warning';
-                                elseif (str_contains($sLower, 'mobil') || str_contains($sLower, 'transportasi')) $typeColor = 'info';
-                                elseif (str_contains($sLower, 'fasilitas')) $typeColor = 'success';
-                                elseif (str_contains($sLower, 'manual')) $typeColor = 'secondary';
+                                if (! $isExpense) {
+                                    if (str_contains($sLower, 'gas')) $typeColor = 'warning';
+                                    elseif (str_contains($sLower, 'mobil') || str_contains($sLower, 'transportasi')) $typeColor = 'info';
+                                    elseif (str_contains($sLower, 'fasilitas')) $typeColor = 'success';
+                                    elseif (str_contains($sLower, 'manual')) $typeColor = 'secondary';
+                                }
 
                                 $payMethod = strtolower($item->payment_method ?? 'manual');
                                 $payBadge = 'bg-label-primary';
@@ -145,9 +204,13 @@
                                 if (str_contains($payMethod, 'tunai') || str_contains($payMethod, 'cash')) {
                                     $payBadge = 'bg-label-success';
                                     $payIcon = 'bx-money';
-                                    $payLabel = str_contains($payMethod, 'manual') ? 'Manual (Tunai/Transfer)' : 'Tunai / Cash';
+                                    $payLabel = str_contains($payMethod, 'manual') ? 'Manual (Tunai/Transfer)' : 'Tunai';
+                                } elseif (str_contains($payMethod, 'transfer')) {
+                                    $payBadge = 'bg-label-info';
+                                    $payIcon = 'bx-transfer-alt';
+                                    $payLabel = 'Transfer Bank';
                                 }
-                                $searchKey = strtolower($item->type . ' ' . $item->item_name . ' ' . $payLabel . ' ' . ($item->user_name ?? ''));
+                                $searchKey = strtolower($item->type . ' ' . $item->item_name . ' ' . ($item->description ?? '') . ' ' . $payLabel . ' ' . ($item->user_name ?? ''));
                             @endphp
                             <tr class="hist-searchable" data-search="{{ $searchKey }}">
                                 <td class="ps-4">
@@ -158,7 +221,12 @@
                                     <span class="badge bg-label-{{ $typeColor }} rounded-pill px-2 py-1 mb-1 fw-semibold" style="font-size: 0.72rem;">
                                         {{ $item->type }}
                                     </span>
-                                    <div class="text-dark small fw-medium">{{ $item->item_name }}</div>
+                                    <div class="text-dark small fw-semibold">{{ $item->item_name }}</div>
+                                    @if(filled($item->description ?? null))
+                                        <div class="text-muted small mt-1" style="max-width: 420px; line-height: 1.4;">
+                                            <i class="bx bx-note me-1"></i>{{ $item->description }}
+                                        </div>
+                                    @endif
                                 </td>
                                 <td>
                                     <span class="badge {{ $payBadge }} rounded-pill px-2 py-1 fw-medium" style="font-size: 0.74rem;">
@@ -166,9 +234,23 @@
                                     </span>
                                 </td>
                                 <td>
-                                    <span class="text-success fw-bold">+Rp {{ number_format($item->amount, 0, ',', '.') }}</span>
+                                    <span class="{{ $isExpense ? 'text-danger' : 'text-success' }} fw-bold">
+                                        {{ $isExpense ? '-' : '+' }}Rp {{ number_format($item->amount, 0, ',', '.') }}
+                                    </span>
                                 </td>
-                                <td>@include('admin.partials.status-badge', ['status' => $item->status])</td>
+                                <td>
+                                    @if($isExpense)
+                                        <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-2 rounded-pill fw-normal shadow-sm">
+                                            <i class="bx bx-up-arrow-circle me-1"></i> Kas Keluar
+                                        </span>
+                                    @elseif($item->status === 'verified')
+                                        <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-2 rounded-pill fw-normal shadow-sm">
+                                            <i class="bx bx-check-shield me-1"></i> Terverifikasi
+                                        </span>
+                                    @else
+                                        @include('admin.partials.status-badge', ['status' => $item->status])
+                                    @endif
+                                </td>
                                 <td class="text-center pe-4 no-print">
                                     @if($item->proof_route)
                                         <a href="{{ $item->proof_download ?? $item->proof_route }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill px-3">
@@ -188,31 +270,55 @@
                 <div class="d-md-none p-3">
                     @foreach($history as $item)
                     @php
-                        $typeColor = 'primary';
+                        $isExpense = ($item->entry_type ?? 'income') === 'expense';
+                        $typeColor = $isExpense ? 'danger' : 'primary';
                         $sLower = strtolower($item->type);
-                        if (str_contains($sLower, 'gas')) $typeColor = 'warning';
-                        elseif (str_contains($sLower, 'mobil') || str_contains($sLower, 'transportasi')) $typeColor = 'info';
-                        elseif (str_contains($sLower, 'fasilitas')) $typeColor = 'success';
-                        elseif (str_contains($sLower, 'manual')) $typeColor = 'secondary';
+                        if (! $isExpense) {
+                            if (str_contains($sLower, 'gas')) $typeColor = 'warning';
+                            elseif (str_contains($sLower, 'mobil') || str_contains($sLower, 'transportasi')) $typeColor = 'info';
+                            elseif (str_contains($sLower, 'fasilitas')) $typeColor = 'success';
+                            elseif (str_contains($sLower, 'manual')) $typeColor = 'secondary';
+                        }
 
                         $payMethod = strtolower($item->payment_method ?? 'manual');
-                        $payLabel = str_contains($payMethod, 'manual') ? 'Manual (Tunai/Transfer)' : ucfirst($item->payment_method ?? 'Tunai / Transfer');
-                        $searchKey = strtolower($item->type . ' ' . $item->item_name . ' ' . $payLabel . ' ' . ($item->user_name ?? ''));
+                        $payLabel = str_contains($payMethod, 'manual')
+                            ? 'Manual (Tunai/Transfer)'
+                            : (str_contains($payMethod, 'transfer') ? 'Transfer Bank' : ucfirst($item->payment_method ?? 'Tunai'));
+                        $searchKey = strtolower($item->type . ' ' . $item->item_name . ' ' . ($item->description ?? '') . ' ' . $payLabel . ' ' . ($item->user_name ?? ''));
                     @endphp
                     <div class="hist-mobile-card shadow-xs hist-searchable" data-search="{{ $searchKey }}">
                         <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                             <span class="badge bg-label-{{ $typeColor }} rounded-pill px-2 py-1 fw-semibold" style="font-size: 0.72rem;">
                                 {{ $item->type }}
                             </span>
-                            <div>@include('admin.partials.status-badge', ['status' => $item->status])</div>
+                            <div>
+                                @if($isExpense)
+                                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-2 py-1 rounded-pill fw-normal">
+                                        <i class="bx bx-up-arrow-circle me-1"></i>Kas Keluar
+                                    </span>
+                                @elseif($item->status === 'verified')
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1 rounded-pill fw-normal">
+                                        <i class="bx bx-check-shield me-1"></i>Terverifikasi
+                                    </span>
+                                @else
+                                    @include('admin.partials.status-badge', ['status' => $item->status])
+                                @endif
+                            </div>
                         </div>
                         <div class="fw-semibold text-dark mb-1">{{ $item->item_name }}</div>
+                        @if(filled($item->description ?? null))
+                            <div class="small text-secondary bg-light rounded-3 px-2 py-1 mb-2">
+                                <i class="bx bx-note text-muted me-1"></i>{{ $item->description }}
+                            </div>
+                        @endif
                         <div class="small text-muted mb-2">
                             <i class="bx bx-calendar me-1"></i>{{ \Carbon\Carbon::parse($item->date)->translatedFormat('d M Y, H:i') }} WIB
                             &bull; {{ $payLabel }}
                         </div>
                         <div class="d-flex justify-content-between align-items-center pt-2 border-top">
-                            <span class="text-success fw-bold">+Rp {{ number_format($item->amount, 0, ',', '.') }}</span>
+                            <span class="{{ $isExpense ? 'text-danger' : 'text-success' }} fw-bold">
+                                {{ $isExpense ? '-' : '+' }}Rp {{ number_format($item->amount, 0, ',', '.') }}
+                            </span>
                             @if($item->proof_route)
                                 <a href="{{ $item->proof_download ?? $item->proof_route }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary rounded-pill px-3 no-print">
                                     <i class="bx bx-image-alt me-1"></i>Bukti

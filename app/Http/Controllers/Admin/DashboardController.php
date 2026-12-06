@@ -233,17 +233,24 @@ public function index(Request $request)
         }
     }
 
-    // Pendapatan dari laporan manual
-    $strictManual = \App\Support\FinanceRecords::manual();
-    foreach ($strictManual->clone()->selectRaw('SUM(amount * quantity) as total, MONTH(transaction_date) as month')
+    // Pendapatan dari laporan manual (khusus pemasukan)
+    $strictManualIncome = \App\Support\FinanceRecords::manualIncome();
+    foreach ($strictManualIncome->clone()->selectRaw('SUM(amount * quantity) as aggregate_amount, MONTH(transaction_date) as month')
         ->whereYear('transaction_date', $selectedYear)
         ->groupBy('month')
-        ->pluck('total', 'month') as $month => $amount) {
+        ->pluck('aggregate_amount', 'month') as $month => $amount) {
         $monthlyIncome[self::getMonthName($month)] += $amount;
     }
-    
-    // Pengeluaran - setel ke 0 untuk saat ini
+
+    // Pengeluaran operasional dari catatan kas keluar manual
     $monthlyExpenses = array_fill(0, 12, 0);
+    foreach (\App\Support\FinanceRecords::manualExpenses()->selectRaw('SUM(amount * quantity) as aggregate_amount, MONTH(transaction_date) as month')
+        ->whereYear('transaction_date', $selectedYear)
+        ->groupBy('month')
+        ->pluck('aggregate_amount', 'month') as $month => $amount) {
+        $idx = max(0, min(11, ((int) $month) - 1));
+        $monthlyExpenses[$idx] = (float) $amount;
+    }
     
     // Hitung statistik item populer (data nyata dari database, hanya pesanan terproses/selesai) - Filter Tahun Ini
     $popularItems = [

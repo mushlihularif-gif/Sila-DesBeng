@@ -41,16 +41,46 @@ class FinanceRecords
         });
     }
 
+    public static function manualIncome(): Builder
+    {
+        return self::manual()->income();
+    }
+
+    public static function manualExpenses(): Builder
+    {
+        return self::manual()->expense();
+    }
+
+    public static function pendingRefundsSummary(): array
+    {
+        self::authorize();
+
+        $query = WalletTransaction::query()
+            ->where('source', 'manual')
+            ->where('refund_status', 'pending')
+            ->when(auth()->user()->role !== 'super_admin', fn ($q) => $q->where('region_id', auth()->user()->region_id));
+
+        return [
+            'count' => (int) (clone $query)->count(),
+            'amount' => (float) (clone $query)->sum('amount'),
+        ];
+    }
+
     public static function summary(int $year, ?int $month = null): array
     {
         $paid = self::payments()->whereYear('created_at', $year)
             ->when($month, fn ($q) => $q->whereMonth('created_at', $month))
             ->selectRaw('reference_type, SUM(amount) as revenue, COUNT(DISTINCT reference_id) as transactions')
             ->groupBy('reference_type')->get()->keyBy('reference_type');
-        $manual = self::manual()->whereYear('transaction_date', $year)
+        $manual = self::manualIncome()->whereYear('transaction_date', $year)
             ->when($month, fn ($q) => $q->whereMonth('transaction_date', $month))
             ->selectRaw('category, SUM(amount * quantity) as revenue, COUNT(*) as transactions')
             ->groupBy('category')->get()->keyBy('category');
+        $expenseRows = self::manualExpenses()->whereYear('transaction_date', $year)
+            ->when($month, fn ($q) => $q->whereMonth('transaction_date', $month))
+            ->selectRaw('category, SUM(amount * quantity) as expense_total, COUNT(*) as transactions')
+            ->groupBy('category')->get();
+
         $result = [];
         foreach (self::TYPES + ['lainnya' => 'lainnya'] as $type => $category) {
             $result[$type] = ['revenue' => (float) ($paid->get($type)?->revenue ?? 0) + (float) ($manual->get($category)?->revenue ?? 0),
@@ -62,6 +92,22 @@ class FinanceRecords
         }
         unset($row);
         $result['total'] = ['revenue' => $total, 'transactions' => array_sum(array_column($result, 'transactions'))];
+
+        $expenseTotal = (float) $expenseRows->sum('expense_total');
+        $expenseTransactions = (int) $expenseRows->sum('transactions');
+        $expenseByCategory = [];
+        foreach ($expenseRows as $exp) {
+            $expenseByCategory[$exp->category] = [
+                'total' => (float) $exp->expense_total,
+                'transactions' => (int) $exp->transactions,
+            ];
+        }
+        $result['expenses'] = [
+            'total' => $expenseTotal,
+            'transactions' => $expenseTransactions,
+            'by_category' => $expenseByCategory,
+        ];
+        $result['net_balance'] = $total - $expenseTotal;
 
         return $result + ['year' => $year, 'month' => $month];
     }

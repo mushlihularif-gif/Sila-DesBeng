@@ -27,7 +27,16 @@ class ManualReport extends Model
         });
     }
 
+    public const TYPE_INCOME = 'income';
+    public const TYPE_EXPENSE = 'expense';
+
+    public static function hasEntryTypeColumn(): bool
+    {
+        return \Illuminate\Support\Facades\Schema::hasColumn('manual_reports', 'entry_type');
+    }
+
     protected $fillable = [
+        'entry_type',
         'category',
         'name',
         'description',
@@ -39,6 +48,31 @@ class ManualReport extends Model
         'region_id',
         'proof_image'
     ];
+
+    public function isExpense(): bool
+    {
+        return ($this->entry_type ?? self::TYPE_INCOME) === self::TYPE_EXPENSE;
+    }
+
+    public function scopeIncome($query)
+    {
+        if (! self::hasEntryTypeColumn()) {
+            return $query;
+        }
+
+        return $query->where(function ($q) {
+            $q->where('entry_type', self::TYPE_INCOME)->orWhereNull('entry_type');
+        });
+    }
+
+    public function scopeExpense($query)
+    {
+        if (! self::hasEntryTypeColumn()) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where('entry_type', self::TYPE_EXPENSE);
+    }
 
     protected $casts = [
         'transaction_date' => 'date',
@@ -113,7 +147,10 @@ class ManualReport extends Model
             'mobil' => 'primary',
             'fasilitas' => 'info',
             'pasar' => 'success',
-            'lainnya' => 'secondary'
+            'belanja_stok' => 'danger',
+            'perawatan' => 'warning',
+            'operasional' => 'info',
+            'lainnya' => 'secondary',
         ];
 
         return $badges[$this->category] ?? 'secondary';
@@ -130,7 +167,10 @@ class ManualReport extends Model
             'mobil' => 'Penyewaan Mobil',
             'fasilitas' => 'Fasilitas Umum',
             'pasar' => 'Pasar Daerah',
-            'lainnya' => 'Pendapatan Lainnya'
+            'belanja_stok' => 'Belanja Stok Barang/Gas',
+            'perawatan' => 'Perawatan & Servis',
+            'operasional' => 'Biaya Operasional',
+            'lainnya' => $this->isExpense() ? 'Pengeluaran Lainnya' : 'Pendapatan Lainnya',
         ];
 
         return $labels[$this->category] ?? ucfirst($this->category);

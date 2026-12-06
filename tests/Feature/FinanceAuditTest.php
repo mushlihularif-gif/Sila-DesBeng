@@ -39,11 +39,15 @@ class FinanceAuditTest extends TestCase
             $t->text('payment_info')->nullable();
             $t->timestamps();
         });
+        (require database_path('migrations/2026_06_15_182007_create_services_table.php'))->up();
+        (require database_path('migrations/2026_06_15_182008_create_region_services_table.php'))->up();
+        (require database_path('migrations/2026_06_22_151200_add_is_exclusive_to_region_services_table.php'))->up();
         (require database_path('migrations/2025_11_28_214717_create_manual_reports_table.php'))->up();
         Schema::table('manual_reports', function (Blueprint $t) {
             $t->integer('region_id')->nullable();
             $t->string('proof_image')->nullable();
         });
+        (require database_path('migrations/2026_12_06_000001_add_entry_type_to_manual_reports_table.php'))->up();
         (require database_path('migrations/2026_08_11_120100_create_wallet_transactions_table.php'))->up();
         Schema::create('penarikan_saldo', function (Blueprint $t) {
             $t->id();
@@ -274,5 +278,96 @@ class FinanceAuditTest extends TestCase
         Storage::disk('private')->assertExists($entry->fresh()->proof_path);
         $this->assertCount(1,Storage::disk('private')->allFiles('withdrawal-evidence'));
         $this->assertEquals(50000,SaldoWilayah::tersedia(1));
+    }
+
+    public function test_manual_expense_reduces_net_balance_without_inflating_income_and_requires_description(): void
+    {
+        $this->ledger(['amount' => 22000]);
+        $this->manual(['amount' => 10000, 'quantity' => 2]);
+
+        // Pengeluaran tanpa keterangan wajib ditolak (422)
+        try {
+            $badReq = Request::create('/', 'POST', [
+                'entry_type' => ManualReport::TYPE_EXPENSE,
+                'category' => 'belanja_stok',
+                'name' => 'Beli Stok Gas',
+                'description' => '',
+                'amount' => 18000,
+                'quantity' => 2,
+                'payment_method' => 'transfer',
+                'transaction_date' => today()->toDateString(),
+            ]);
+            app(ReportController::class)->storeManualTransaction($badReq);
+            $this->fail('Expense without description should fail validation');
+        } catch (ValidationException $e) {
+            $this->assertArrayHasKey('description', $e->errors());
+        }
+
+        // Pengeluaran valid dengan keterangan jelas + bukti nota privat
+        $expReq = Request::create('/', 'POST', [
+            'entry_type' => ManualReport::TYPE_EXPENSE,
+            'category' => 'belanja_stok',
+            'name' => 'Belanja Stok Gas LPG 3Kg',
+            'description' => 'Beli ulang 2 tabung gas LPG 3Kg di agen resmi desa',
+            'amount' => 18000,
+            'quantity' => 2,
+            'payment_method' => 'transfer',
+            'transaction_date' => today()->toDateString(),
+        ]);
+        $expReq->files->set('proof_image', UploadedFile::fake()->image('nota-belanja.png'));
+        $res = app(ReportController::class)->storeManualTransaction($expReq);
+        $this->assertTrue($res->getData(true)['success']);
+
+        // Pengeluaran desa lain tidak boleh merembes ke desa ini
+        $this->manual([
+            'entry_type' => ManualReport::TYPE_EXPENSE,
+            'category' => 'operasional',
+            'name' => 'Pengeluaran Desa Sebelah',
+            'description' => 'Pengeluaran operasional wilayah lain',
+            'amount' => 500000,
+            'quantity' => 1,
+            'region_id' => 5,
+            'created_by' => 7,
+        ]);
+
+        $expense = ManualReport::where('entry_type', ManualReport::TYPE_EXPENSE)->where('region_id', 1)->firstOrFail();
+        $this->assertSame('transfer', $expense->payment_method);
+        $this->assertSame('Beli ulang 2 tabung gas LPG 3Kg di agen resmi desa', $expense->description);
+        Storage::disk('private')->assertExists($expense->proof_image);
+        $this->assertTrue(DB::table('activity_log')->where('action', 'Create Manual Expense')->exists());
+
+        $summary = FinanceRecords::summary(now()->year, now()->month);
+        $this->assertEquals(42000, $summary['total']['revenue']);
+        $this->assertEquals(36000, $summary['expenses']['total']);
+        $this->assertEquals(1, $summary['expenses']['transactions']);
+        $this->assertEquals(36000, $summary['expenses']['by_category']['belanja_stok']['total']);
+        $this->assertEquals(6000, $summary['net_balance']);
+
+        // Dashboard pemasukan tidak boleh ikut naik karena pengeluaran
+        $dashboard = app(\App\Http\Controllers\Admin\DashboardController::class);
+        $monthly = (new \ReflectionMethod($dashboard, 'getTotalPendapatanData'))->invoke($dashboard, now()->year);
+        $this->assertEquals(42000, $monthly['total']['revenue']);
+
+        // Filter riwayat khusus pengeluaran bekerja akurat & tetap menjaga ringkasan
+        $view = app(ReportController::class)->incomeHistory(Request::create('/', 'GET', ['filter' => 'tahun_ini', 'type' => 'expense']));
+        $viewData = $view->getData();
+        $this->assertCount(1, $viewData['history']);
+        $this->assertSame(ManualReport::TYPE_EXPENSE, $viewData['history'][0]->entry_type);
+        $this->assertEquals(42000, $viewData['totalPemasukan']);
+        $this->assertEquals(36000, $viewData['totalPengeluaran']);
+        $this->assertEquals(6000, $viewData['kasBersih']);
+
+        // Desa lain tidak boleh membaca/mengubah bukti pengeluaran desa ini
+        $this->actingAs($this->user(7));
+        $this->deny(fn () => app(ReportController::class)->manualProof($expense->id), 404);
+        $this->deny(fn () => app(ReportController::class)->destroyManualTransaction($expense->id), 404);
+
+        // Membatalkan pengeluaran mengembalikan kas bersih sambil menyimpan bukti audit
+        $this->actingAs($this->user(4));
+        app(ReportController::class)->destroyManualTransaction($expense->id);
+        $afterCancel = FinanceRecords::summary(now()->year, now()->month);
+        $this->assertEquals(0, $afterCancel['expenses']['total']);
+        $this->assertEquals(42000, $afterCancel['net_balance']);
+        Storage::disk('private')->assertExists($expense->proof_image);
     }
 }
